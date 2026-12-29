@@ -29,7 +29,7 @@ namespace SceneUtil
     {
     public:
         // Keep in sync with lib/light/lampshadow.glsl
-        static constexpr int sMaxLamps = 6;
+        static constexpr int sMaxLamps = 12;
         static constexpr int sFaces = 6;
         static constexpr int sTileSize = 512;
         static constexpr int sTileBorder = 8;

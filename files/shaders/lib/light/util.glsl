@@ -63,7 +63,9 @@ int getClusterTileIndex(vec2 screenRes, vec3 gridSize, float near, vec2 screenCo
 
 void calcDirectionalLighting(DirectionalLight light, vec3 viewDir, vec3 viewNormal, float shininess, inout vec3 diffuseLight, inout vec3 ambientLight, inout vec3 specularLight) {
     vec3 dir = normalize(light.position.xyz);
-    ambientLight += light.ambient.xyz;
+    ambientLight += light.ambient.xyz * mix(1.0, 0.78, lampShadowIndoors);
+    light.diffuse.xyz *= mix(1.0, 0.45, lampShadowIndoors);
+    light.specular.xyz *= mix(1.0, 0.45, lampShadowIndoors);
     diffuseLight += light.diffuse.xyz * lambert(viewNormal, dir, viewDir);
     specularLight += light.specular.xyz * specularIntensity(viewNormal, viewDir, shininess, dir);
 }
@@ -91,6 +93,7 @@ void calcPointLighting(PointLight light, vec3 viewDir, vec3 viewPos, vec3 viewNo
     vec3 lightDir = lightPos / lightDistance;
 
     float attenuation = calcAttenuation(light, lightDistance) * clusterFade(viewPos, light.radius);
+    attenuation *= mix(1.0, 3.0, lampShadowIndoors);
     if (attenuation > 0.0)
         attenuation *= lampShadow(light.position.xyz, viewPos, viewNormal);
 

@@ -2,7 +2,7 @@
 #define LIB_LIGHT_LAMPSHADOW
 
 // Keep in sync with components/sceneutil/lampshadows.hpp
-#define LAMP_SHADOW_MAX 6
+#define LAMP_SHADOW_MAX 12
 #define LAMP_SHADOW_TILE 512.0
 #define LAMP_SHADOW_BORDER 8.0
 #define LAMP_SHADOW_NEAR 3.0
@@ -13,10 +13,12 @@ uniform int lampShadowCount;
 uniform vec4 lampShadowPosition[LAMP_SHADOW_MAX];
 uniform float lampShadowFar[LAMP_SHADOW_MAX];
 uniform mat4 lampShadowInvView;
+// 1 inside buildings and caves: there the lamps light the room, not a glow from nowhere
+uniform float lampShadowIndoors;
 
 float lampShadowTap(vec2 texel, float reference)
 {
-    float depth = texture2D(lampShadowMap, (texel + 0.5) / (LAMP_SHADOW_TILE * 6.0)).r;
+    float depth = texture2D(lampShadowMap, (texel + 0.5) / (LAMP_SHADOW_TILE * vec2(6.0, float(LAMP_SHADOW_MAX)))).r;
     return depth < reference ? 0.0 : 1.0;
 }
 

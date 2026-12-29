@@ -5,6 +5,10 @@ on:
     branches: [remaster]
   workflow_dispatch:
 
+concurrency:
+  group: remaster
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -74,6 +78,7 @@ jobs:
         ls -la build | head -60
         mkdir out
         cp build/openmw.exe build/defaults.bin out/
+        cp build/resources/version out/version
         printf "Commit ${{ github.sha }}\n" > out/build.txt
 
     - uses: actions/upload-artifact@v6

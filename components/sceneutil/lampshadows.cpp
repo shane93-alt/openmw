@@ -1,6 +1,7 @@
 #include "lampshadows.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 #include <osg/ClipControl>
@@ -208,10 +209,13 @@ namespace SceneUtil
 
             const float radius = source->getRadius() * radiusMultiplier;
             const int id = source->getId();
-            float score = distance - radius * 0.5f;
+            // Large lamps nearby matter most. Those well above or below are likely on another floor.
+            float score = std::max(distance - radius * 0.5f, 0.f) / std::max(radius, 32.f);
+            if (!mOutdoors && std::abs(position.z() - eye.z()) > 260.f)
+                score = score * 2.f + 1.f;
             // Lamps at similar distances shouldn't keep swapping places
             if (std::any_of(mSlots.begin(), mSlots.end(), [&](const Slot& slot) { return slot.mId == id; }))
-                score -= 150.f;
+                score *= 0.8f;
             candidates.push_back({ id, position, std::max(radius, sNear * 4.f), distance, score });
         }
 
@@ -298,6 +302,7 @@ namespace SceneUtil
         stateset->addUniform(new osg::Uniform(osg::Uniform::FLOAT_VEC4, "lampShadowPosition", sMaxLamps));
         stateset->addUniform(new osg::Uniform(osg::Uniform::FLOAT, "lampShadowFar", sMaxLamps));
         stateset->addUniform(new osg::Uniform("lampShadowInvView", osg::Matrixf()));
+        stateset->addUniform(new osg::Uniform("lampShadowIndoors", 0.f));
     }
 
     void LampShadows::apply(osg::StateSet* stateset, const osg::Matrixf& viewMatrix) const
@@ -314,6 +319,7 @@ namespace SceneUtil
         }
 
         stateset->getUniform("lampShadowCount")->set(static_cast<int>(mSlots.size()));
+        stateset->getUniform("lampShadowIndoors")->set(mOutdoors ? 0.f : 1.f);
         stateset->getUniform("lampShadowInvView")->set(osg::Matrixf::inverse(viewMatrix));
     }
 

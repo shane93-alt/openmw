@@ -132,6 +132,8 @@ namespace SceneUtil
                 camera->setCullMaskLeft(castingMask);
                 camera->setCullMaskRight(castingMask);
                 camera->setCullingActive(false);
+                // The viewport lives in the camera's state set, so each camera needs a state set of its own
+                camera->setStateSet(new osg::StateSet(*casting, osg::CopyOp::SHALLOW_COPY));
                 camera->setViewport(face * sTileSize, static_cast<int>(i) * sTileSize, sTileSize, sTileSize);
                 camera->setClearMask(GL_DEPTH_BUFFER_BIT);
                 camera->setClearDepth(1.0);
@@ -139,7 +141,6 @@ namespace SceneUtil
                 camera->setCullingMode(osg::CullSettings::DEFAULT_CULLING | osg::CullSettings::FAR_PLANE_CULLING
                     | osg::CullSettings::SMALL_FEATURE_CULLING);
                 camera->setSmallFeatureCullingPixelSize(4.f);
-                camera->setStateSet(casting);
                 camera->setCullCallback(drawScene);
                 rootNode->addChild(camera);
                 mSlots[i].mCameras[face] = camera;

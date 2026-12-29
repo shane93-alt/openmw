@@ -5,8 +5,90 @@ on:
     branches: [remaster]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   Windows:
-    uses: ./.github/workflows/windows.yml
-    with:
-      image: "2022"
+    runs-on: windows-2022
+    steps:
+    - uses: actions/checkout@v6
+
+    - shell: bash
+      name: Read dependency versions
+      run: sed '/^\s*#/d; /^\s*$/d' CI/deps_versions.msvc.sh >> $GITHUB_ENV
+
+    - name: Download prebuilt dependencies
+      run: |
+        mkdir deps
+        cd deps
+        $MANIFEST = "vcpkg-x64-windows-2022-${{ env.VCPKG_TAG }}-manifest.txt"
+        curl --fail --retry 3 -L -o "$MANIFEST" "https://gitlab.com/OpenMW/openmw-deps/-/raw/main/windows/$MANIFEST"
+        $lines = Get-Content "$MANIFEST"
+        $split = -split $lines[1]
+        $HASH = $split[0]
+        $FILE = $split[1]
+        curl --fail --retry 3 -L -o "$FILE" $lines[0]
+        if ((Get-FileHash "$FILE" -Algorithm SHA512).hash -ne "$HASH") { exit 1 }
+        7z x -y -ovcpkg "$FILE"
+
+    - uses: ilammy/msvc-dev-cmd@v1
+
+    - uses: seanmiddleditch/gha-setup-ninja@master
+
+    - uses: hendrikmuhs/ccache-action@v1
+      with:
+        variant: sccache
+        key: remaster-release
+        max-size: 1500M
+
+    - name: Configure
+      run: >
+        cmake -S . -B build -G Ninja
+        -D CMAKE_BUILD_TYPE=Release
+        -D CMAKE_C_COMPILER_LAUNCHER=sccache
+        -D CMAKE_CXX_COMPILER_LAUNCHER=sccache
+        -D "CMAKE_EXE_LINKER_FLAGS_RELEASE=/OPT:REF /OPT:ICF /INCREMENTAL:NO"
+        -D CMAKE_TOOLCHAIN_FILE='${{ github.workspace }}/deps/vcpkg/scripts/buildsystems/vcpkg.cmake'
+        -D LuaJit_INCLUDE_DIR='${{ github.workspace }}/deps/vcpkg/installed/x64-windows/include/luajit'
+        -D LuaJit_LIBRARY='${{ github.workspace }}/deps/vcpkg/installed/x64-windows/lib/lua51.lib'
+        -D OPENMW_USE_SYSTEM_SQLITE3=OFF
+        -D OPENMW_USE_SYSTEM_YAML_CPP=OFF
+        -D BUILD_LAUNCHER=OFF
+        -D BUILD_WIZARD=OFF
+        -D BUILD_MWINIIMPORTER=OFF
+        -D BUILD_OPENCS=OFF
+        -D BUILD_ESSIMPORTER=OFF
+        -D BUILD_BSATOOL=OFF
+        -D BUILD_ESMTOOL=OFF
+        -D BUILD_NIFTEST=OFF
+        -D BUILD_NAVMESHTOOL=OFF
+        -D BUILD_BULLETOBJECTTOOL=OFF
+
+    - name: Build
+      run: cmake --build build
+
+    - name: Collect
+      shell: bash
+      run: |
+        ls -la build | head -60
+        mkdir out
+        cp build/openmw.exe build/defaults.bin out/
+        printf "Commit ${{ github.sha }}\n" > out/build.txt
+
+    - uses: actions/upload-artifact@v6
+      with:
+        name: remaster-engine-${{ github.sha }}
+        path: out/*
+
+    # The same files on a branch of their own, so they can be fetched with git
+    - name: Publish to the engine-build branch
+      shell: bash
+      run: |
+        cd out
+        git init -q -b engine-build
+        git config user.name "github-actions"
+        git config user.email "github-actions@users.noreply.github.com"
+        git add -A
+        git commit -q -m "Engine built from ${{ github.sha }}"
+        git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" engine-build

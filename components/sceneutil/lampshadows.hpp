@@ -1,0 +1,75 @@
+#ifndef OPENMW_COMPONENTS_SCENEUTIL_LAMPSHADOWS_H
+#define OPENMW_COMPONENTS_SCENEUTIL_LAMPSHADOWS_H
+
+#include <array>
+#include <cstddef>
+#include <vector>
+
+#include <osg/Camera>
+#include <osg/Group>
+#include <osg/Matrixf>
+#include <osg/StateSet>
+#include <osg/Texture2D>
+#include <osg/Vec3f>
+#include <osg/ref_ptr>
+
+#include <components/sceneutil/lightmanager.hpp>
+
+namespace Shader
+{
+    class ShaderManager;
+}
+
+namespace SceneUtil
+{
+    /// @brief Shadows cast by lamps, candles and torches.
+    /// @par The closest few lamps each own a row of six square tiles (one per cube face) in a shared depth texture.
+    /// Lamps that stand still are redrawn in turn, one per frame. Lamps that move are redrawn every frame.
+    class LampShadows
+    {
+    public:
+        // Keep in sync with lib/light/lampshadow.glsl
+        static constexpr int sMaxLamps = 6;
+        static constexpr int sFaces = 6;
+        static constexpr int sTileSize = 512;
+        static constexpr int sTileBorder = 8;
+        static constexpr float sNear = 3.f;
+
+        LampShadows(osg::Group* rootNode, osg::Group* scene, osg::Camera* mainCamera,
+            Shader::ShaderManager& shaderManager, unsigned int castingMask, unsigned int cameraMask, int maxLamps);
+
+        /// Picks the lamps to draw. Called once per frame when all the lights of the frame are known.
+        void update(const std::vector<LightManager::LightSourceTransform>& lights, float radiusMultiplier, size_t frame);
+
+        /// Adds the texture and uniforms used by lib/light/lampshadow.glsl
+        void setDefaults(osg::StateSet* stateset) const;
+
+        void apply(osg::StateSet* stateset, const osg::Matrixf& viewMatrix) const;
+
+        /// Attach to the object that holds a lamp. A lamp's own casing must not block its light.
+        static void excludeFromLampShadows(osg::Node* node);
+
+    private:
+        struct Slot
+        {
+            int mId = -1;
+            osg::Vec3f mPosition;
+            float mFar = 1.f;
+            float mFadeIn = 0.f;
+            float mDistanceFade = 0.f;
+            bool mDrawn = false;
+            std::array<osg::ref_ptr<osg::Camera>, sFaces> mCameras;
+        };
+
+        void draw(Slot& slot, const osg::Vec3f& position, float farPlane);
+
+        osg::ref_ptr<osg::Camera> mMainCamera;
+        osg::ref_ptr<osg::Texture2D> mDepthTexture;
+        std::vector<Slot> mSlots;
+        unsigned int mCameraMask;
+        int mTextureUnit;
+        size_t mNext = 0;
+    };
+}
+
+#endif

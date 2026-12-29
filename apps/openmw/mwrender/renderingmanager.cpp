@@ -34,6 +34,7 @@
 
 #include <components/sceneutil/cullsafeboundsvisitor.hpp>
 #include <components/sceneutil/depth.hpp>
+#include <components/sceneutil/lampshadows.hpp>
 #include <components/sceneutil/lightmanager.hpp>
 #include <components/sceneutil/material.hpp>
 #include <components/sceneutil/positionattitudetransform.hpp>
@@ -387,6 +388,14 @@ namespace MWRender
             int skyTextureUnit = mResourceSystem->getSceneManager()->getShaderManager().reserveGlobalTextureUnits(
                 Shader::ShaderManager::Slot::SkyTexture);
             mPerViewUniformStateUpdater->enableSkyRTT(skyTextureUnit, mSky->getSkyRTT());
+        }
+
+        if (Settings::shadows().mLampShadows > 0)
+        {
+            sceneRoot->setLampShadows(std::make_shared<SceneUtil::LampShadows>(mRootNode, sceneRoot,
+                mViewer->getCamera(), mResourceSystem->getSceneManager()->getShaderManager(),
+                Mask_Scene | Mask_Object | Mask_Static | Mask_Actor | Mask_Player, Mask_RenderToTexture,
+                Settings::shadows().mLampShadows));
         }
 
         osg::Camera::CullingMode cullingMode = osg::Camera::DEFAULT_CULLING | osg::Camera::FAR_PLANE_CULLING;

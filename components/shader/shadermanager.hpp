@@ -85,6 +85,7 @@ namespace Shader
             OpaqueColorTexture,
             SkyTexture,
             ShadowMaps,
+            LampShadows,
             SLOT_COUNT
         };
 

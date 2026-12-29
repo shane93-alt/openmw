@@ -12,6 +12,7 @@
 #include <components/sceneutil/util.hpp>
 #include <components/shader/shadermanager.hpp>
 
+#include "lampshadows.hpp"
 #include "memorybarrier.hpp"
 
 namespace
@@ -130,6 +131,8 @@ namespace SceneUtil
             lightManager->update(nv->getTraversalNumber());
 
             traverse(node, nv);
+
+            lightManager->updateLampShadows(nv->getTraversalNumber());
         }
     };
 
@@ -235,6 +238,9 @@ namespace SceneUtil
             stateset->addUniform(new osg::Uniform("sun.ambient", osg::Vec4f{}));
             stateset->addUniform(new osg::Uniform("sun.specular", osg::Vec4f{}));
 
+            if (node->getLampShadows())
+                node->getLampShadows()->setDefaults(stateset);
+
             if (node->getClusteredLighting())
             {
                 stateset->addUniform(new osg::Uniform("clusterFar", clusterFar));
@@ -288,6 +294,9 @@ namespace SceneUtil
             stateset->getUniform("sun.diffuse")->set(sun->getDiffuse());
             stateset->getUniform("sun.ambient")->set(sun->getAmbient());
             stateset->getUniform("sun.specular")->set(sun->getSpecular());
+
+            if (node->getLampShadows())
+                node->getLampShadows()->apply(stateset, *viewMatrix);
 
             if (node->getClusteredLighting())
             {
@@ -406,6 +415,18 @@ namespace SceneUtil
         , mSupportsClustered(copy.mSupportsClustered)
         , mPPLightBuffer(copy.mPPLightBuffer)
     {
+    }
+
+    void LightManager::setLampShadows(std::shared_ptr<LampShadows> lampShadows)
+    {
+        mLampShadows = std::move(lampShadows);
+        mCullCallback->reset();
+    }
+
+    void LightManager::updateLampShadows(size_t frameNum)
+    {
+        if (mLampShadows)
+            mLampShadows->update(mLights, mPointLightRadiusMultiplier, frameNum);
     }
 
     bool LightManager::getClusteredLighting() const

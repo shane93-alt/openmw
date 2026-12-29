@@ -37,6 +37,7 @@
 #include <components/vfs/recursivedirectoryiterator.hpp>
 
 #include <components/sceneutil/keyframe.hpp>
+#include <components/sceneutil/lampshadows.hpp>
 #include <components/sceneutil/lightcommon.hpp>
 #include <components/sceneutil/lightmanager.hpp>
 #include <components/sceneutil/lightutil.hpp>
@@ -1690,6 +1691,8 @@ namespace MWRender
 
         mExtraLightSource = SceneUtil::addLight(parent, esmLight, Mask_Lighting, exterior);
         mExtraLightSource->setActorFade(mActorFade);
+        mExtraLightSource->setCastsShadow(true);
+        SceneUtil::LampShadows::excludeFromLampShadows(parent);
     }
 
     void Animation::addEffect(std::string_view model, std::string_view effectId, bool loop, std::string_view bonename,

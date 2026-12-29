@@ -2,6 +2,7 @@
 #define LIB_LIGHT_UTIL
 
 #include "lib/light/struct.glsl"
+#include "lib/light/lampshadow.glsl"
 
 uniform float clusterFar;
 
@@ -90,6 +91,8 @@ void calcPointLighting(PointLight light, vec3 viewDir, vec3 viewPos, vec3 viewNo
     vec3 lightDir = lightPos / lightDistance;
 
     float attenuation = calcAttenuation(light, lightDistance) * clusterFade(viewPos, light.radius);
+    if (attenuation > 0.0)
+        attenuation *= lampShadow(light.position.xyz, viewPos, viewNormal);
 
     diffuseLight += light.diffuse.xyz * lambert(viewNormal, lightDir, viewDir) * attenuation;
     ambientLight += light.ambient.xyz * attenuation;

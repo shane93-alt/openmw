@@ -23,6 +23,8 @@ namespace SceneUtil
     template <class T>
     using DoubleBuffer = std::array<T, 2>;
 
+    class LampShadows;
+
     class Light
     {
     public:
@@ -142,6 +144,8 @@ namespace SceneUtil
 
         bool mEmpty = false;
 
+        bool mCastsShadow = false;
+
     public:
         META_Node(SceneUtil, LightSource)
 
@@ -161,6 +165,10 @@ namespace SceneUtil
         void setEmpty(bool empty) { mEmpty = empty; }
 
         bool getEmpty() const { return mEmpty; }
+
+        void setCastsShadow(bool value) { mCastsShadow = value; }
+
+        bool getCastsShadow() const { return mCastsShadow; }
 
         /// Get the Light safe for modification in the given frame.
         /// @par May be used externally to animate the light's color/attenuation properties,
@@ -242,6 +250,12 @@ namespace SceneUtil
         void setSunlight(std::shared_ptr<Light> sun);
         const std::shared_ptr<Light>& getSunlight() const;
 
+        void setLampShadows(std::shared_ptr<LampShadows> lampShadows);
+        const std::shared_ptr<LampShadows>& getLampShadows() const { return mLampShadows; }
+
+        /// Internal use only, called automatically once all lights have been added
+        void updateLampShadows(size_t frameNum);
+
         bool getClusteredLighting() const;
 
         int getMaxLights() const;
@@ -302,6 +316,8 @@ namespace SceneUtil
         bool mSupportsClustered;
 
         std::shared_ptr<PPLightBuffer> mPPLightBuffer;
+
+        std::shared_ptr<LampShadows> mLampShadows;
 
         osg::ref_ptr<LightManagerCullCallback> mCullCallback;
     };

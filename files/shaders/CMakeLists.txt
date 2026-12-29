@@ -32,6 +32,7 @@ set(SHADER_FILES
     lib/light/bindings.glsl
     lib/light/bindings-legacy.glsl
     lib/light/clamp.glsl
+    lib/light/lampshadow.glsl
     lib/light/util.glsl
     lib/light/struct.glsl
     lib/sky/passes.glsl
@@ -58,6 +59,7 @@ set(SHADER_FILES
     compatibility/shadows_vertex.glsl
     compatibility/shadows_fragment.glsl
     compatibility/shadowcasting.vert
+    compatibility/lampshadow.vert
     compatibility/shadowcasting.frag
     compatibility/normals.glsl
     compatibility/multiview_resolve.vert

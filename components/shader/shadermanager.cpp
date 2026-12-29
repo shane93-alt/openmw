@@ -829,6 +829,9 @@ namespace Shader
             case Slot::ShadowMaps:
                 slotDescr = "shadow maps";
                 break;
+            case Slot::LampShadows:
+                slotDescr = "lamp shadows";
+                break;
             default:
                 slotDescr = "UNKNOWN";
         }

@@ -39,7 +39,11 @@ namespace SceneUtil
             Shader::ShaderManager& shaderManager, unsigned int castingMask, unsigned int cameraMask, int maxLamps);
 
         /// Picks the lamps to draw. Called once per frame when all the lights of the frame are known.
-        void update(const std::vector<LightManager::LightSourceTransform>& lights, float radiusMultiplier, size_t frame);
+        void update(const std::vector<LightManager::LightSourceTransform>& lights, const Light* sun,
+            float radiusMultiplier, size_t frame);
+
+        /// Outdoors, lamps cast no shadows in daylight and are redrawn less often at night
+        void setOutdoors(bool outdoors) { mOutdoors = outdoors; }
 
         /// Adds the texture and uniforms used by lib/light/lampshadow.glsl
         void setDefaults(osg::StateSet* stateset) const;
@@ -69,6 +73,7 @@ namespace SceneUtil
         unsigned int mCameraMask;
         int mTextureUnit;
         size_t mNext = 0;
+        bool mOutdoors = false;
     };
 }
 

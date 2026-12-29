@@ -686,6 +686,8 @@ namespace MWRender
         else
             mShadowManager->enableIndoorMode(Settings::shadows());
         mPostProcessor->getStateUpdater()->setIsInterior(!enabled);
+        if (const auto& lampShadows = mSceneRoot->getLampShadows())
+            lampShadows->setOutdoors(enabled);
     }
 
     bool RenderingManager::toggleBorders()

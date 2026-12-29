@@ -169,9 +169,15 @@ namespace SceneUtil
         }
     }
 
-    void LampShadows::update(
-        const std::vector<LightManager::LightSourceTransform>& lights, float radiusMultiplier, size_t frame)
+    void LampShadows::update(const std::vector<LightManager::LightSourceTransform>& lights, const Light* sun,
+        float radiusMultiplier, size_t frame)
     {
+        bool daylight = false;
+        if (mOutdoors && sun != nullptr)
+        {
+            const osg::Vec4f& color = sun->getDiffuse();
+            daylight = color.x() * 0.30f + color.y() * 0.59f + color.z() * 0.11f > 0.5f;
+        }
         struct Candidate
         {
             int mId;
@@ -186,6 +192,9 @@ namespace SceneUtil
 
         for (const auto& light : lights)
         {
+            if (daylight)
+                break;
+
             LightSource* source = light.mLightSource;
             if (!source->getCastsShadow() || source->getEmpty())
                 continue;
@@ -262,7 +271,8 @@ namespace SceneUtil
                 draw(slot, bySlot[i]->mPosition, bySlot[i]->mFar);
         }
 
-        for (size_t step = 0; chosen == -1 && step < mSlots.size(); ++step)
+        const bool refresh = !mOutdoors || frame % 4 == 0;
+        for (size_t step = 0; refresh && chosen == -1 && step < mSlots.size(); ++step)
         {
             const size_t i = (mNext + step) % mSlots.size();
             if (bySlot[i] != nullptr)

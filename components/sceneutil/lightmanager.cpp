@@ -426,7 +426,7 @@ namespace SceneUtil
     void LightManager::updateLampShadows(size_t frameNum)
     {
         if (mLampShadows)
-            mLampShadows->update(mLights, mPointLightRadiusMultiplier, frameNum);
+            mLampShadows->update(mLights, mSun.get(), mPointLightRadiusMultiplier, frameNum);
     }
 
     bool LightManager::getClusteredLighting() const

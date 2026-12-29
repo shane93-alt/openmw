@@ -139,6 +139,8 @@ namespace SceneUtil
                 camera->setClearMask(GL_DEPTH_BUFFER_BIT);
                 camera->setClearDepth(1.0);
                 camera->attach(osg::Camera::DEPTH_BUFFER, mDepthTexture);
+                // Otherwise every camera gets a colour buffer as large as the whole depth texture
+                camera->setImplicitBufferAttachmentMask(0, 0);
                 camera->setCullingMode(osg::CullSettings::DEFAULT_CULLING | osg::CullSettings::FAR_PLANE_CULLING
                     | osg::CullSettings::SMALL_FEATURE_CULLING);
                 camera->setSmallFeatureCullingPixelSize(4.f);

@@ -52,6 +52,8 @@ namespace SceneUtil
     {
         auto frameNumber = cv->getFrameStamp()->getFrameNumber();
         auto* vdd = getViewDependentData(cv);
+        if (vdd->mFrameNumber != 0 && keepPrevious(frameNumber))
+            return;
         if (frameNumber > vdd->mFrameNumber)
         {
             apply(vdd->mCamera);

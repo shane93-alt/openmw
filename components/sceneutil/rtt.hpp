@@ -81,6 +81,9 @@ namespace SceneUtil
         /// Apply any state specific to the Right view. Default implementation does nothing. Called after apply()
         virtual void applyRight(osg::Camera* camera) {}
 
+        /// Return true to keep the picture of an earlier frame. The first picture is always drawn.
+        virtual bool keepPrevious(unsigned frameNumber) const { return false; }
+
         void cull(osgUtil::CullVisitor* cv);
 
         uint32_t width() const { return mTextureWidth; }

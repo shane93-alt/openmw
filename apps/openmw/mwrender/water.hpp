@@ -49,10 +49,12 @@ namespace MWRender
     class RippleSimulation;
     class RainSettingsUpdater;
     class Ripples;
+    class WaterVisibility;
 
     /// Water rendering
     class Water
     {
+        osg::ref_ptr<WaterVisibility> mVisibility;
         osg::ref_ptr<RainSettingsUpdater> mRainSettingsUpdater;
 
         osg::ref_ptr<osg::Group> mParent;

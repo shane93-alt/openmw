@@ -1,11 +1,14 @@
 #include "water.hpp"
 
+#include <array>
+#include <atomic>
 #include <sstream>
 
 #include <osg/ClipNode>
 #include <osg/Depth>
 #include <osg/Fog>
 #include <osg/FrontFace>
+#include <osg/GLExtensions>
 #include <osg/Geometry>
 #include <osg/Group>
 #include <osg/PositionAttitudeTransform>
@@ -235,6 +238,29 @@ namespace MWRender
         float mRainIntensity{ 0.f };
     };
 
+    /// Remembers whether any of the water could really be seen in the latest frames, or if land hid all of it.
+    /// Written by the draw thread, read by the cull thread.
+    class WaterVisibility : public osg::Referenced
+    {
+    public:
+        void addResult(bool visible, unsigned frameNumber)
+        {
+            mHiddenResults = visible ? 0 : mHiddenResults + 1;
+            mResultFrame = frameNumber;
+        }
+
+        bool isHidden(unsigned frameNumber) const
+        {
+            constexpr unsigned enoughResults = 8;
+            constexpr unsigned maxAge = 6;
+            return mHiddenResults >= enoughResults && frameNumber - mResultFrame <= maxAge;
+        }
+
+    private:
+        std::atomic<unsigned> mHiddenResults{ 0 };
+        std::atomic<unsigned> mResultFrame{ 0 };
+    };
+
     class Reflection : public SceneUtil::RTTNode
     {
     public:
@@ -273,6 +299,13 @@ namespace MWRender
         {
             camera->setViewMatrix(mViewMatrix);
             camera->setCullMask(mNodeMask);
+        }
+
+        void setVisibility(osg::ref_ptr<WaterVisibility> visibility) { mVisibility = std::move(visibility); }
+
+        bool keepPrevious(unsigned frameNumber) const override
+        {
+            return mVisibility != nullptr && !Stereo::getStereo() && mVisibility->isHidden(frameNumber);
         }
 
         void setInterior(bool isInterior)
@@ -326,14 +359,74 @@ namespace MWRender
         osg::ref_ptr<osg::Node> mScene;
         osg::Node::NodeMask mNodeMask;
         osg::Matrix mViewMatrix{ osg::Matrix::identity() };
+        osg::ref_ptr<WaterVisibility> mVisibility;
         bool mInterior;
     };
 
     /// DepthClampCallback enables GL_DEPTH_CLAMP for the current draw, if supported.
+    /// Also counts the pixels of the water that can be seen.
     class DepthClampCallback : public osg::Drawable::DrawCallback
     {
     public:
+        explicit DepthClampCallback(osg::ref_ptr<WaterVisibility> visibility)
+            : mVisibility(std::move(visibility))
+        {
+        }
+
         void drawImplementation(osg::RenderInfo& renderInfo, const osg::Drawable* drawable) const override
+        {
+            osg::GLExtensions* const ext = renderInfo.getState()->get<osg::GLExtensions>();
+            const bool counting = ext->isOcclusionQuerySupported && beginQuery(*ext, *renderInfo.getState());
+
+            draw(renderInfo, drawable);
+
+            if (counting)
+                ext->glEndQuery(GL_SAMPLES_PASSED_ARB);
+        }
+
+    private:
+        struct Query
+        {
+            GLuint mId = 0;
+            unsigned mFrame = 0;
+            bool mPending = false;
+        };
+
+        osg::ref_ptr<WaterVisibility> mVisibility;
+        mutable std::array<Query, 8> mQueries;
+        mutable std::size_t mNextQuery = 0;
+
+        bool beginQuery(osg::GLExtensions& ext, osg::State& state) const
+        {
+            // Oldest first, and only those that are ready, so this never waits for the GPU.
+            for (std::size_t i = 0; i < mQueries.size(); ++i)
+            {
+                Query& query = mQueries[(mNextQuery + i) % mQueries.size()];
+                if (!query.mPending)
+                    continue;
+                GLint ready = 0;
+                ext.glGetQueryObjectiv(query.mId, GL_QUERY_RESULT_AVAILABLE_ARB, &ready);
+                if (ready == 0)
+                    break;
+                GLuint samples = 0;
+                ext.glGetQueryObjectuiv(query.mId, GL_QUERY_RESULT_ARB, &samples);
+                query.mPending = false;
+                mVisibility->addResult(samples > 0, query.mFrame);
+            }
+
+            Query& query = mQueries[mNextQuery];
+            if (query.mPending)
+                return false;
+            if (query.mId == 0)
+                ext.glGenQueries(1, &query.mId);
+            query.mFrame = state.getFrameStamp()->getFrameNumber();
+            query.mPending = true;
+            mNextQuery = (mNextQuery + 1) % mQueries.size();
+            ext.glBeginQuery(GL_SAMPLES_PASSED_ARB, query.mId);
+            return true;
+        }
+
+        static void draw(osg::RenderInfo& renderInfo, const osg::Drawable* drawable)
         {
             static bool supported = osg::isGLExtensionOrVersionSupported(
                 renderInfo.getState()->getContextID(), "GL_ARB_depth_clamp", 3.3f);
@@ -354,7 +447,8 @@ namespace MWRender
 
     Water::Water(osg::Group* parent, osg::Group* sceneRoot, Resource::ResourceSystem* resourceSystem,
         osgUtil::IncrementalCompileOperation* ico)
-        : mRainSettingsUpdater(nullptr)
+        : mVisibility(new WaterVisibility)
+        , mRainSettingsUpdater(nullptr)
         , mParent(parent)
         , mSceneRoot(sceneRoot)
         , mResourceSystem(resourceSystem)
@@ -369,7 +463,7 @@ namespace MWRender
         mSimulation = std::make_unique<RippleSimulation>(mSceneRoot, resourceSystem);
 
         mWaterGeom = SceneUtil::createWaterGeometry(Constants::CellSizeInUnits * 150, 40, 900);
-        mWaterGeom->setDrawCallback(new DepthClampCallback);
+        mWaterGeom->setDrawCallback(new DepthClampCallback(mVisibility));
         mWaterGeom->setNodeMask(Mask_Water);
         mWaterGeom->setDataVariance(osg::Object::STATIC);
         mWaterGeom->setName("Water Geometry");
@@ -445,6 +539,7 @@ namespace MWRender
             mReflection = new Reflection(rttSize, mInterior);
             mReflection->setWaterLevel(mTop);
             mReflection->setScene(mSceneRoot);
+            mReflection->setVisibility(mVisibility);
             if (mCullCallback)
                 mReflection->addCullCallback(mCullCallback);
             mParent->addChild(mReflection);

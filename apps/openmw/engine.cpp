@@ -1221,9 +1221,15 @@ void OMW::Engine::go()
     std::filesystem::path path;
     if (statsFile != nullptr)
         path = statsFile;
-    // The same without an environment variable: write them to this file whenever it is there.
-    else if (const auto existing = mCfgMgr.getUserConfigPath() / "frame-stats.txt"; std::filesystem::exists(existing))
-        path = existing;
+    // The same without an environment variable: write one run's statistics to this file when it asks for that.
+    else
+    {
+        const std::filesystem::path request = mCfgMgr.getUserConfigPath() / "frame-stats.txt";
+        std::ifstream requestStream(request);
+        std::string word;
+        if (requestStream >> word && word == "collect")
+            path = request;
+    }
 
     std::ofstream stats;
     if (!path.empty())

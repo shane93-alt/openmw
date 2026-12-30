@@ -156,7 +156,7 @@ namespace Resource
         {
             const char* envList = getenv("OPENMW_OSG_STATS_LIST");
             if (envList == nullptr)
-                return;
+                envList = "times;cameraobjects";
 
             std::string_view kwList(envList);
 

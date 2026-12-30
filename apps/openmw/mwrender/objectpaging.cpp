@@ -720,16 +720,29 @@ namespace MWRender
             if (!activeGrid)
             {
                 std::lock_guard<std::mutex> lock(mLODNameCacheMutex);
-                LODNameCacheKey key{ model, lod };
+                // Chunks this large are only used far away: things in them are a few dozen pixels wide at most
+                const int tiny = size >= 4 ? 2 : size >= 2 ? 1 : 0;
+                LODNameCacheKey key{ model, static_cast<unsigned char>((lod & 63) | (tiny << 6)) };
                 LODNameCache::const_iterator found = mLODNameCache.lower_bound(key);
                 if (found != mLODNameCache.end() && found->first == key)
                     model = found->second;
                 else
-                    model = mLODNameCache
-                                .emplace_hint(found, std::move(key),
-                                    Misc::ResourceHelpers::getLODMeshName(world.getESMVersions()[refNum.mContentFile],
-                                        model, *mSceneManager->getVFS(), lod))
-                                ->second;
+                {
+                    const VFS::Manager& vfs = *mSceneManager->getVFS();
+                    VFS::Path::Normalized simpler
+                        = Misc::ResourceHelpers::getLODMeshName(world.getESMVersions()[refNum.mContentFile], model, vfs, lod);
+                    for (int i = tiny; i > 0; --i)
+                    {
+                        std::string name(model.value());
+                        name.insert(Misc::findExtension(name), i == 2 ? "_xfar" : "_far");
+                        if (VFS::Path::Normalized path(std::move(name)); vfs.exists(path))
+                        {
+                            simpler = std::move(path);
+                            break;
+                        }
+                    }
+                    model = mLODNameCache.emplace_hint(found, std::move(key), std::move(simpler))->second;
+                }
             }
 
             osg::ref_ptr<const osg::Node> cnode = mSceneManager->getTemplate(model, false);

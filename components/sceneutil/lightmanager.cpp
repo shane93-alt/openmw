@@ -6,6 +6,7 @@
 #include <osgUtil/CullVisitor>
 
 #include <components/debug/debuglog.hpp>
+#include <components/settings/values.hpp>
 #include <components/misc/constants.hpp>
 #include <components/resource/scenemanager.hpp>
 #include <components/sceneutil/glextensions.hpp>
@@ -558,6 +559,23 @@ namespace SceneUtil
         lightSource->getLight(frameNum)->setPosition(osg::Vec4f(pos, 1.f));
 
         mLights.push_back(l);
+
+        // Which lights are really red? Said now and then, when frame times are being measured
+        const osg::Vec4f& color = lightSource->getLight(frameNum)->getDiffuse();
+        if (Settings::postProcessing().mMeasurePasses && frameNum % 1200 < 2 && color.x() > 0.25f
+            && color.y() + color.z() < color.x() * 0.6f)
+        {
+            std::string names;
+            const osg::Node* node = lightSource;
+            for (int i = 0; i < 5 && node; ++i)
+            {
+                names += node->getName() + " < ";
+                node = node->getNumParents() ? node->getParent(0) : nullptr;
+            }
+            Log(Debug::Info) << "Red light " << color.x() << " " << color.y() << " " << color.z() << ", radius "
+                             << lightSource->getRadius() << ", at " << pos.x() << " " << pos.y() << " " << pos.z()
+                             << ", " << names;
+        }
     }
 
     void LightManager::setSunlight(std::shared_ptr<Light> sun)

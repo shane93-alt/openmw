@@ -78,6 +78,10 @@ set(SHADER_FILES
     compatibility/sky.frag
     compatibility/fullscreen_tri.vert
     compatibility/fullscreen_tri.frag
+    compatibility/upscale.vert
+    compatibility/upscale.frag
+    compatibility/sharpen.vert
+    compatibility/sharpen.frag
     compatibility/bs/default.vert
     compatibility/bs/default.frag
     compatibility/bs/nolighting.vert

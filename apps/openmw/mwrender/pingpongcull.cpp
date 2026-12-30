@@ -18,7 +18,7 @@ namespace MWRender
         : mViewportStateset(nullptr)
         , mPostProcessor(pp)
     {
-        if (Stereo::getStereo())
+        if (Stereo::getStereo() || PostProcessor::getRenderScale() < 1.f)
         {
             mViewportStateset = new osg::StateSet();
             mViewport = new osg::Viewport;

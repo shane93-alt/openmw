@@ -1298,7 +1298,9 @@ namespace MWRender
         }
         else
         {
-            setScreenRes(width, height);
+            const float renderScale = PostProcessor::getRenderScale();
+            setScreenRes(static_cast<int>(std::lround(width * renderScale)),
+                static_cast<int>(std::lround(height * renderScale)));
         }
 
         // Since our fog is not radial yet, we should take FOV in account, otherwise terrain near viewing distance may

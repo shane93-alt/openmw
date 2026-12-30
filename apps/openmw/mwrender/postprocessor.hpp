@@ -200,6 +200,9 @@ namespace MWRender
 
         void disableDynamicShaders();
 
+        /// Share of the window size (for each side) at which the scene is drawn before it is enlarged.
+        static float getRenderScale();
+
         int renderWidth() const;
         int renderHeight() const;
 

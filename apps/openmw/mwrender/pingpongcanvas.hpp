@@ -72,6 +72,15 @@ namespace MWRender
         osg::ref_ptr<osg::StateSet> mFallbackStateSet;
         osg::ref_ptr<osg::StateSet> mMultiviewResolveStateSet;
 
+        void drawUpscaled(osg::RenderInfo& renderInfo, const osg::Viewport& viewport) const;
+
+        osg::ref_ptr<osg::StateSet> mUpscaleStateSet;
+        osg::ref_ptr<osg::StateSet> mSharpenStateSet;
+        osg::ref_ptr<osg::Uniform> mUpscaleSourceSize;
+        osg::ref_ptr<osg::Uniform> mUpscaleTargetSize;
+        bool mUpscale = false;
+        mutable osg::ref_ptr<osg::FrameBufferObject> mUpscaledFramebuffer;
+
         osg::ref_ptr<osg::Texture> mTextureScene;
         osg::ref_ptr<osg::Texture> mTextureDepth;
         osg::ref_ptr<osg::Texture> mTextureNormals;

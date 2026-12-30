@@ -2,10 +2,12 @@
 
 #include <cassert>
 
+#include <components/settings/values.hpp>
 #include <components/shader/shadermanager.hpp>
 #include <components/stereo/multiview.hpp>
 #include <components/stereo/stereomanager.hpp>
 
+#include <osg/Texture2D>
 #include <osg/Texture2DArray>
 
 #include "postprocessor.hpp"
@@ -44,6 +46,23 @@ namespace MWRender
         mMultiviewResolveProgram = shaderManager.getProgram("multiview_resolve");
         mMultiviewResolveStateSet->setAttributeAndModes(mMultiviewResolveProgram);
         mMultiviewResolveStateSet->addUniform(new osg::Uniform("lastShader", 0));
+
+        mUpscale = !Stereo::getStereo() && PostProcessor::getRenderScale() < 1.f;
+        if (mUpscale)
+        {
+            mUpscaleSourceSize = new osg::Uniform("sourceSize", osg::Vec2f(1, 1));
+            mUpscaleTargetSize = new osg::Uniform("targetSize", osg::Vec2f(1, 1));
+            mUpscaleStateSet = new osg::StateSet;
+            mUpscaleStateSet->setAttributeAndModes(shaderManager.getProgram("upscale"));
+            mUpscaleStateSet->addUniform(new osg::Uniform("source", 0));
+            mUpscaleStateSet->addUniform(mUpscaleSourceSize);
+            mUpscaleStateSet->addUniform(mUpscaleTargetSize);
+            mSharpenStateSet = new osg::StateSet;
+            mSharpenStateSet->setAttributeAndModes(shaderManager.getProgram("sharpen"));
+            mSharpenStateSet->addUniform(new osg::Uniform("source", 0));
+            mSharpenStateSet->addUniform(mUpscaleTargetSize);
+            mSharpenStateSet->addUniform(new osg::Uniform("sharpness", Settings::video().mUpscaleSharpness.get()));
+        }
     }
 
     void PingPongCanvas::setPasses(Fx::DispatchArray&& passes)
@@ -88,6 +107,27 @@ namespace MWRender
 
             cache.insert(uniformMap.extract(it++));
         }
+    }
+
+    // Enlarges the finished picture to the size of the window, then sharpens it.
+    void PingPongCanvas::drawUpscaled(osg::RenderInfo& renderInfo, const osg::Viewport& viewport) const
+    {
+        osg::State& state = *renderInfo.getState();
+        osg::GLExtensions* ext = state.get<osg::GLExtensions>();
+
+        viewport.apply(state);
+        mUpscaledFramebuffer->apply(state, osg::FrameBufferObject::DRAW_FRAMEBUFFER);
+        state.pushStateSet(mUpscaleStateSet);
+        state.apply();
+        drawGeometry(renderInfo);
+        state.popStateSet();
+
+        ext->glBindFramebuffer(GL_DRAW_FRAMEBUFFER_EXT, 0);
+        state.pushStateSet(mSharpenStateSet);
+        state.apply();
+        drawGeometry(renderInfo);
+        state.popStateSet();
+        state.apply();
     }
 
     void PingPongCanvas::drawImplementation(osg::RenderInfo& renderInfo) const
@@ -172,7 +212,40 @@ namespace MWRender
 
             mLuminanceCalculator->dirty(mTextureScene->getTextureWidth(), mTextureScene->getTextureHeight());
 
-            if (Stereo::getStereo())
+            if (mUpscale)
+            {
+                mDestinationFBO = new osg::FrameBufferObject;
+                attachCloneOfTemplate(
+                    mDestinationFBO, osg::FrameBufferObject::BufferComponent::COLOR_BUFFER0, mTextureScene);
+                mDestinationFBO->apply(state);
+
+                osg::ref_ptr<osg::Texture2D> upscaled = new osg::Texture2D;
+                upscaled->setTextureSize(
+                    static_cast<int>(resolveViewport->width()), static_cast<int>(resolveViewport->height()));
+                upscaled->setSourceFormat(GL_RGBA);
+                upscaled->setSourceType(GL_UNSIGNED_BYTE);
+                upscaled->setInternalFormat(GL_RGBA8);
+                upscaled->setFilter(osg::Texture2D::MIN_FILTER, osg::Texture::LINEAR);
+                upscaled->setFilter(osg::Texture2D::MAG_FILTER, osg::Texture::LINEAR);
+                upscaled->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
+                upscaled->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
+                upscaled->setResizeNonPowerOfTwoHint(false);
+                mUpscaledFramebuffer = new osg::FrameBufferObject;
+                mUpscaledFramebuffer->setAttachment(
+                    osg::FrameBufferObject::BufferComponent::COLOR_BUFFER0, osg::FrameBufferAttachment(upscaled));
+                mUpscaledFramebuffer->apply(state);
+
+                mUpscaleStateSet->setTextureAttribute(0,
+                    const_cast<osg::Texture*>(
+                        mDestinationFBO->getAttachment(osg::Camera::COLOR_BUFFER0).getTexture()));
+                mSharpenStateSet->setTextureAttribute(0, upscaled);
+                mUpscaleSourceSize->set(osg::Vec2f(static_cast<float>(mTextureScene->getTextureWidth()),
+                    static_cast<float>(mTextureScene->getTextureHeight())));
+                mUpscaleTargetSize->set(osg::Vec2f(
+                    static_cast<float>(resolveViewport->width()), static_cast<float>(resolveViewport->height())));
+            }
+
+            if (Stereo::getStereo() || mUpscale)
                 mRenderViewport
                     = new osg::Viewport(0, 0, mTextureScene->getTextureWidth(), mTextureScene->getTextureHeight());
             else
@@ -372,7 +445,9 @@ namespace MWRender
             state.apply();
         }
 
-        if (lastApplied != destinationHandle)
+        if (mUpscale)
+            drawUpscaled(renderInfo, *resolveViewport);
+        else if (lastApplied != destinationHandle)
         {
             bindDestinationFbo();
         }

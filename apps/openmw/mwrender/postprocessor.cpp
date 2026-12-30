@@ -2,6 +2,7 @@
 
 #include <SDL_opengl_glext.h>
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <thread>
 
@@ -335,8 +336,12 @@ namespace MWRender
 
         size_t frame = cv->getTraversalNumber();
 
-        mStateUpdater->setResolution(osg::Vec2f(
-            static_cast<float>(cv->getViewport()->width()), static_cast<float>(cv->getViewport()->height())));
+        if (Stereo::getStereo())
+            mStateUpdater->setResolution(osg::Vec2f(
+                static_cast<float>(cv->getViewport()->width()), static_cast<float>(cv->getViewport()->height())));
+        else
+            mStateUpdater->setResolution(
+                osg::Vec2f(static_cast<float>(renderWidth()), static_cast<float>(renderHeight())));
 
         // per-frame data
         if (frame != mLastFrameNumber)
@@ -884,18 +889,23 @@ namespace MWRender
             dirtyTechniques();
     }
 
+    float PostProcessor::getRenderScale()
+    {
+        return Settings::postProcessing().mEnabled ? Settings::video().mRenderScale.get() : 1.f;
+    }
+
     int PostProcessor::renderWidth() const
     {
         if (Stereo::getStereo())
             return Stereo::Manager::instance().eyeResolution().x();
-        return mWidth;
+        return std::max(1, static_cast<int>(std::lround(mWidth * getRenderScale())));
     }
 
     int PostProcessor::renderHeight() const
     {
         if (Stereo::getStereo())
             return Stereo::Manager::instance().eyeResolution().y();
-        return mHeight;
+        return std::max(1, static_cast<int>(std::lround(mHeight * getRenderScale())));
     }
 
     void PostProcessor::triggerShaderReload()

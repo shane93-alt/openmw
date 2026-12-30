@@ -20,12 +20,21 @@ namespace VFS
     {
         const Files::PathContainer& dataDirs = collections.getPaths();
 
+        // Archives with such a name win over loose files too
+        const auto isOver = [](const std::string& name) { return name.starts_with("Over "); };
+        std::vector<std::string> last;
+
         for (std::vector<std::string>::const_iterator archive = archives.begin(); archive != archives.end(); ++archive)
         {
             if (collections.doesExist(*archive))
             {
                 // Last BSA has the highest priority
                 const auto archivePath = collections.getPath(*archive);
+                if (isOver(*archive))
+                {
+                    last.push_back(*archive);
+                    continue;
+                }
                 Log(Debug::Info) << "Adding BSA archive " << archivePath;
                 vfs->addArchive(makeBsaArchive(archivePath, encoder));
                 if (listener != nullptr)
@@ -51,6 +60,15 @@ namespace VFS
                 else
                     Log(Debug::Info) << "Ignoring duplicate data directory " << dataDir;
             }
+        }
+
+        for (const std::string& archive : last)
+        {
+            const auto archivePath = collections.getPath(archive);
+            Log(Debug::Info) << "Adding BSA archive over the data directories " << archivePath;
+            vfs->addArchive(makeBsaArchive(archivePath, encoder));
+            if (listener != nullptr)
+                listener->increaseProgress();
         }
 
         vfs->buildIndex();

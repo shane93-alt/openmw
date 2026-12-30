@@ -7,6 +7,8 @@
 #include <memory>
 #include <string_view>
 
+#include "hangingcloth.hpp"
+
 namespace SceneUtil
 {
     class Skeleton;
@@ -107,6 +109,16 @@ namespace SceneUtil
 
         unsigned int mLastFrameNumber{ 0 };
         bool mBoundsFirstFrame{ true };
+
+        // Skirts and robes
+        std::unique_ptr<HangingCloth> mCloth;
+        bool mClothTried{ false };
+        // thigh and shin, left and right, among our own bones
+        std::array<int, 4> mLegBones{ -1, -1, -1, -1 };
+
+        void createCloth();
+        void hangCloth(osg::NodeVisitor& nv, osg::Vec3Array& positions, osg::Vec3Array* normals,
+            const osg::Matrixf& transform);
 
         bool initFromParentSkeleton(osg::NodeVisitor* nv);
 

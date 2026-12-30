@@ -2,10 +2,12 @@
 
 #include <osg/MatrixTransform>
 
+#include <osg/FrameStamp>
 #include <osgUtil/CullVisitor>
 
 #include <components/debug/debuglog.hpp>
 #include <components/misc/strings/algorithm.hpp>
+#include <components/settings/values.hpp>
 
 #include "skeleton.hpp"
 #include "util.hpp"
@@ -218,6 +220,11 @@ namespace SceneUtil
             }
         }
 
+        if (!mClothTried)
+            createCloth();
+        if (mCloth && normalDst)
+            hangCloth(*nv, *positionDst, normalDst, transform);
+
         positionDst->dirty();
         if (normalDst)
             normalDst->dirty();
@@ -229,6 +236,47 @@ namespace SceneUtil
         nv->pushOntoNodePath(&geom);
         nv->apply(geom);
         nv->popFromNodePath();
+    }
+
+    void RigGeometry::createCloth()
+    {
+        mClothTried = true;
+        if (!Settings::game().mHangingCloth)
+            return;
+        constexpr std::array<std::string_view, 4> names{ "bip01 l thigh", "bip01 l calf", "bip01 r thigh", "bip01 r calf" };
+        std::array<osg::Vec3f, 4> joints;
+        for (std::size_t i = 0; i < names.size(); ++i)
+        {
+            for (std::size_t bone = 0; bone < mData->mBones.size(); ++bone)
+                if (mNodes[bone] != nullptr && Misc::StringUtils::ciEqual(mData->mBones[bone].mName, names[i]))
+                    mLegBones[i] = static_cast<int>(bone);
+            if (mLegBones[i] < 0)
+                return;
+            joints[i] = osg::Matrixf::inverse(mData->mBones[mLegBones[i]].mInvBindMatrix).getTrans();
+        }
+        mCloth = HangingCloth::create(*static_cast<const osg::Vec3Array*>(mSourceGeometry->getVertexArray()),
+            { HangingCloth::Leg{ joints[0], joints[1], joints[1] * 1.95f - joints[0] * 0.95f },
+                HangingCloth::Leg{ joints[2], joints[3], joints[3] * 1.95f - joints[2] * 0.95f } });
+    }
+
+    void RigGeometry::hangCloth(
+        osg::NodeVisitor& nv, osg::Vec3Array& positions, osg::Vec3Array* normals, const osg::Matrixf& transform)
+    {
+        const osg::Matrixf toWorld = osg::computeLocalToWorld(nv.getNodePath(), true);
+        if (!nv.getFrameStamp() || nv.getDistanceToEyePoint(getBound().center(), false) > 3000.f)
+            return;
+        const auto leg = [&](int thigh, int shin) {
+            const auto made = [&](int i) {
+                return osg::Matrixf::inverse(mData->mBones[mLegBones[i]].mInvBindMatrix).getTrans();
+            };
+            const osg::Matrixf shinNow = mNodes[mLegBones[shin]]->mMatrixInSkeletonSpace * transform;
+            // where the ankle was when the garment was made, carried along by the shin
+            const osg::Vec3f ankle = made(shin) * 1.95f - made(thigh) * 0.95f;
+            return HangingCloth::Leg{ (mNodes[mLegBones[thigh]]->mMatrixInSkeletonSpace * transform).getTrans(),
+                shinNow.getTrans(), shinNow.preMult(mData->mBones[mLegBones[shin]].mInvBindMatrix.preMult(ankle)) };
+        };
+        mCloth->update(positions, normals, toWorld,
+            { leg(0, 1), leg(2, 3) }, nv.getFrameStamp()->getSimulationTime());
     }
 
     void RigGeometry::updateBounds(osg::NodeVisitor* nv)

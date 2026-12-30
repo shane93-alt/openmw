@@ -49,6 +49,10 @@
 #include "util.hpp"
 #include "vismask.hpp"
 
+#ifndef GL_SAMPLES
+#define GL_SAMPLES 0x80A9
+#endif
+
 namespace MWRender
 {
 
@@ -238,27 +242,37 @@ namespace MWRender
         float mRainIntensity{ 0.f };
     };
 
-    /// Remembers whether any of the water could really be seen in the latest frames, or if land hid all of it.
+    /// Remembers how much of the water could really be seen in the latest frames, and how much was hidden by land.
     /// Written by the draw thread, read by the cull thread.
     class WaterVisibility : public osg::Referenced
     {
     public:
-        void addResult(bool visible, unsigned frameNumber)
+        /// @param share part of the picture that is covered by water
+        void addResult(float share, unsigned frameNumber)
         {
-            mHiddenResults = visible ? 0 : mHiddenResults + 1;
+            constexpr float littleShare = 0.006f;
+            mHiddenResults = share > 0.f ? 0 : mHiddenResults + 1;
+            mLittleResults = share > littleShare ? 0 : mLittleResults + 1;
             mResultFrame = frameNumber;
         }
 
-        bool isHidden(unsigned frameNumber) const
-        {
-            constexpr unsigned enoughResults = 8;
-            constexpr unsigned maxAge = 6;
-            return mHiddenResults >= enoughResults && frameNumber - mResultFrame <= maxAge;
-        }
+        /// None of the water can be seen.
+        bool isHidden(unsigned frameNumber) const { return isCertain(mHiddenResults, frameNumber); }
+
+        /// At most a narrow strip of water can be seen, mostly at the horizon.
+        bool isLittle(unsigned frameNumber) const { return isCertain(mLittleResults, frameNumber); }
 
     private:
         std::atomic<unsigned> mHiddenResults{ 0 };
+        std::atomic<unsigned> mLittleResults{ 0 };
         std::atomic<unsigned> mResultFrame{ 0 };
+
+        bool isCertain(unsigned results, unsigned frameNumber) const
+        {
+            constexpr unsigned enoughResults = 8;
+            constexpr unsigned maxAge = 6;
+            return results >= enoughResults && frameNumber - mResultFrame <= maxAge;
+        }
     };
 
     class Reflection : public SceneUtil::RTTNode
@@ -298,14 +312,18 @@ namespace MWRender
         void apply(osg::Camera* camera) override
         {
             camera->setViewMatrix(mViewMatrix);
-            camera->setCullMask(mNodeMask);
+            // Objects cannot be made out in the reflection when there is that little water.
+            camera->setCullMask(mLittleWater ? mNodeMask & ~(Mask_Static | Mask_Object | Mask_Groundcover) : mNodeMask);
         }
 
         void setVisibility(osg::ref_ptr<WaterVisibility> visibility) { mVisibility = std::move(visibility); }
 
         bool keepPrevious(unsigned frameNumber) const override
         {
-            return mVisibility != nullptr && !Stereo::getStereo() && mVisibility->isHidden(frameNumber);
+            if (mVisibility == nullptr || Stereo::getStereo())
+                return false;
+            mLittleWater = !mInterior && mVisibility->isLittle(frameNumber);
+            return mVisibility->isHidden(frameNumber);
         }
 
         void setInterior(bool isInterior)
@@ -360,6 +378,7 @@ namespace MWRender
         osg::Node::NodeMask mNodeMask;
         osg::Matrix mViewMatrix{ osg::Matrix::identity() };
         osg::ref_ptr<WaterVisibility> mVisibility;
+        mutable bool mLittleWater = false;
         bool mInterior;
     };
 
@@ -376,7 +395,8 @@ namespace MWRender
         void drawImplementation(osg::RenderInfo& renderInfo, const osg::Drawable* drawable) const override
         {
             osg::GLExtensions* const ext = renderInfo.getState()->get<osg::GLExtensions>();
-            const bool counting = ext->isOcclusionQuerySupported && beginQuery(*ext, *renderInfo.getState());
+            const bool counting
+                = mVisibility != nullptr && ext->isOcclusionQuerySupported && beginQuery(*ext, *renderInfo.getState());
 
             draw(renderInfo, drawable);
 
@@ -389,6 +409,7 @@ namespace MWRender
         {
             GLuint mId = 0;
             unsigned mFrame = 0;
+            float mAllSamples = 1.f;
             bool mPending = false;
         };
 
@@ -411,7 +432,7 @@ namespace MWRender
                 GLuint samples = 0;
                 ext.glGetQueryObjectuiv(query.mId, GL_QUERY_RESULT_ARB, &samples);
                 query.mPending = false;
-                mVisibility->addResult(samples > 0, query.mFrame);
+                mVisibility->addResult(static_cast<float>(samples) / query.mAllSamples, query.mFrame);
             }
 
             Query& query = mQueries[mNextQuery];
@@ -421,6 +442,13 @@ namespace MWRender
                 ext.glGenQueries(1, &query.mId);
             query.mFrame = state.getFrameStamp()->getFrameNumber();
             query.mPending = true;
+            GLint samplesPerPixel = 0;
+            glGetIntegerv(GL_SAMPLES, &samplesPerPixel);
+            const osg::Viewport* const viewport = state.getCurrentViewport();
+            query.mAllSamples = viewport == nullptr
+                ? 1.f
+                : static_cast<float>(
+                    std::max(viewport->width() * viewport->height(), 1.0) * std::max(samplesPerPixel, 1));
             mNextQuery = (mNextQuery + 1) % mQueries.size();
             ext.glBeginQuery(GL_SAMPLES_PASSED_ARB, query.mId);
             return true;
@@ -464,6 +492,9 @@ namespace MWRender
 
         mWaterGeom = SceneUtil::createWaterGeometry(Constants::CellSizeInUnits * 150, 40, 900);
         mWaterGeom->setDrawCallback(new DepthClampCallback(mVisibility));
+        // The callback has to run for every frame, so it must not end up in a display list.
+        mWaterGeom->setUseDisplayList(false);
+        mWaterGeom->setUseVertexBufferObjects(true);
         mWaterGeom->setNodeMask(Mask_Water);
         mWaterGeom->setDataVariance(osg::Object::STATIC);
         mWaterGeom->setName("Water Geometry");
@@ -475,6 +506,7 @@ namespace MWRender
 
         // simple water fallback for the local map
         osg::ref_ptr<osg::Geometry> geom2(osg::clone(mWaterGeom.get(), osg::CopyOp::DEEP_COPY_NODES));
+        geom2->setDrawCallback(new DepthClampCallback(nullptr));
         createSimpleWaterStateSet(geom2, Fallback::Map::getFloat("Water_Map_Alpha"));
         geom2->setNodeMask(Mask_SimpleWater);
         geom2->setName("Simple Water Geometry");

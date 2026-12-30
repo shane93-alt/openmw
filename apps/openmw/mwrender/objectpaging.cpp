@@ -650,6 +650,9 @@ namespace MWRender
             std::vector<const PagedCellRef*> mInstances;
             AnalyzeVisitor::Result mAnalyzeResult;
             bool mNeedCompile = false;
+            // Lighter versions of a heavy model, for use further away within the active grid: medium, then far.
+            osg::ref_ptr<const osg::Node> mMedium;
+            osg::ref_ptr<const osg::Node> mFar;
         };
         typedef std::map<osg::ref_ptr<const osg::Node>, InstanceList> NodeMap;
         NodeMap nodes;
@@ -766,6 +769,24 @@ namespace MWRender
                 const_cast<osg::Node*>(nodePtr)->accept(analyzeVisitor);
                 emplaced.first->second.mAnalyzeResult = analyzeVisitor.retrieveResult();
                 emplaced.first->second.mNeedCompile = compile && nodePtr->referenceCount() <= 2;
+
+                constexpr unsigned int heavyModelVerts = 2500;
+                if (activeGrid && emplaced.first->second.mAnalyzeResult.mNumVerts > heavyModelVerts)
+                {
+                    const auto loadLighter = [&](std::string_view suffix) -> osg::ref_ptr<const osg::Node> {
+                        std::string name(model.value());
+                        const std::size_t dot = name.rfind('.');
+                        if (dot == std::string::npos)
+                            return nullptr;
+                        name.insert(dot, suffix);
+                        const VFS::Path::Normalized path(std::move(name));
+                        if (!mSceneManager->getVFS()->exists(path))
+                            return nullptr;
+                        return mSceneManager->getTemplate(path, false);
+                    };
+                    emplaced.first->second.mMedium = loadLighter("_mid");
+                    emplaced.first->second.mFar = loadLighter("_dist");
+                }
             }
             else
                 analyzeVisitor.addInstance(emplaced.first->second.mAnalyzeResult);
@@ -787,7 +808,8 @@ namespace MWRender
 
             const float mergeCost = analyzeResult.mNumVerts * size;
             const float mergeBenefit = analyzeVisitor.getMergeBenefit(analyzeResult) * mMergeFactor;
-            const bool merge = mergeBenefit > mergeCost;
+            const bool lighterVersions = pair.second.mMedium != nullptr || pair.second.mFar != nullptr;
+            const bool merge = !lighterVersions && mergeBenefit > mergeCost;
 
             const float factor2
                 = mergeBenefit > 0 ? std::min(1.f, mergeCost * mMinSizeCostMultiplier / mergeBenefit) : 1;
@@ -840,7 +862,34 @@ namespace MWRender
                 copyop.setCopyFlags(merge ? osg::CopyOp::DEEP_COPY_NODES | osg::CopyOp::DEEP_COPY_DRAWABLES
                                           : osg::CopyOp::DEEP_COPY_NODES);
                 copyop.mDistances = lodDistances / ref.mScale;
-                copyop.copy(cnode, trans);
+                if (!lighterVersions)
+                    copyop.copy(cnode, trans);
+                else
+                {
+                    // Distances are measured in the space of the model, so take its scale out.
+                    const osg::BoundingSphere& bound = cnode->getBound();
+                    const float nearRange = std::clamp(static_cast<float>(bound.radius()) * ref.mScale * 3.5f, 1300.f, 6000.f);
+                    osg::ref_ptr<osg::LOD> levels = new osg::LOD;
+                    levels->setCenterMode(osg::LOD::USER_DEFINED_CENTER);
+                    levels->setCenter(bound.center());
+                    levels->setRadius(bound.radius());
+                    float from = 0.f;
+                    const auto addLevel = [&](const osg::Node* node, float to) {
+                        osg::ref_ptr<osg::Group> level = new osg::Group;
+                        copyop.copy(node, level);
+                        levels->addChild(level, from / ref.mScale, to / ref.mScale);
+                        from = to;
+                    };
+                    constexpr float unlimited = std::numeric_limits<float>::max() * 1e-6f;
+                    const osg::Node* const medium = pair.second.mMedium.get();
+                    const osg::Node* const farAway = pair.second.mFar.get();
+                    addLevel(cnode, medium != nullptr ? nearRange : nearRange * 1.7f);
+                    if (medium != nullptr)
+                        addLevel(medium, farAway != nullptr ? nearRange * 3.f : unlimited);
+                    if (farAway != nullptr)
+                        addLevel(farAway, unlimited);
+                    trans->addChild(levels);
+                }
 
                 if (activeGrid)
                 {
@@ -866,6 +915,10 @@ namespace MWRender
                 // add a ref to the original template to help verify the safety of shallow cloning operations
                 // in addition, we hint to the cache that it's still being used and should be kept in cache
                 templateRefs.emplace_back(cnode);
+                if (pair.second.mMedium != nullptr)
+                    templateRefs.emplace_back(pair.second.mMedium);
+                if (pair.second.mFar != nullptr)
+                    templateRefs.emplace_back(pair.second.mFar);
 
                 if (pair.second.mNeedCompile)
                 {
@@ -874,6 +927,10 @@ namespace MWRender
                         mode |= osgUtil::GLObjectsVisitor::COMPILE_DISPLAY_LISTS;
                     stateToCompile._mode = mode;
                     const_cast<osg::Node*>(cnode)->accept(stateToCompile);
+                    if (pair.second.mMedium != nullptr)
+                        const_cast<osg::Node*>(pair.second.mMedium.get())->accept(stateToCompile);
+                    if (pair.second.mFar != nullptr)
+                        const_cast<osg::Node*>(pair.second.mFar.get())->accept(stateToCompile);
                 }
             }
         }

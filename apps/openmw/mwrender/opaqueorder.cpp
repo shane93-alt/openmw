@@ -8,6 +8,7 @@
 #include <osg/PolygonOffset>
 #include <osg/Program>
 #include <osg/StateSet>
+#include <osgUtil/RenderStage>
 
 #include <components/sceneutil/depth.hpp>
 

@@ -835,6 +835,9 @@ namespace Shader
             case Slot::BounceLight:
                 slotDescr = "bounced light";
                 break;
+            case Slot::GroundMap:
+                slotDescr = "ground map";
+                break;
             default:
                 slotDescr = "UNKNOWN";
         }

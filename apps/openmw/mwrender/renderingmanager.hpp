@@ -6,6 +6,7 @@
 #include "rendermode.hpp"
 
 #include <components/sceneutil/bouncelight.hpp>
+#include <components/sceneutil/groundmap.hpp>
 #include <components/settings/settings.hpp>
 #include <components/vfs/pathutil.hpp>
 
@@ -349,6 +350,11 @@ namespace MWRender
         std::unordered_map<ESM::RefId, WorldspaceChunkMgr> mWorldspaceChunks;
         Terrain::World* mTerrain;
         std::unique_ptr<TerrainStorage> mTerrainStorage;
+        std::shared_ptr<SceneUtil::GroundMap> mGroundMap;
+        ESM::RefId mGroundWorldspace;
+        bool mGroundEnabled = false;
+
+        void setGroundPainter();
         ObjectPaging* mObjectPaging;
         Groundcover* mGroundcover;
         std::unique_ptr<SkyManager> mSky;

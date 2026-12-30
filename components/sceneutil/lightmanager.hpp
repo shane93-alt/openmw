@@ -25,6 +25,7 @@ namespace SceneUtil
 
     class LampShadows;
     class BounceLight;
+    class GroundMap;
 
     class Light
     {
@@ -254,6 +255,9 @@ namespace SceneUtil
         void setBounceLight(std::shared_ptr<BounceLight> bounceLight);
         const std::shared_ptr<BounceLight>& getBounceLight() const { return mBounceLight; }
 
+        void setGroundMap(std::shared_ptr<GroundMap> groundMap);
+        const std::shared_ptr<GroundMap>& getGroundMap() const { return mGroundMap; }
+
         void setLampShadows(std::shared_ptr<LampShadows> lampShadows);
         const std::shared_ptr<LampShadows>& getLampShadows() const { return mLampShadows; }
 
@@ -323,6 +327,7 @@ namespace SceneUtil
 
         std::shared_ptr<LampShadows> mLampShadows;
         std::shared_ptr<BounceLight> mBounceLight;
+        std::shared_ptr<GroundMap> mGroundMap;
 
         osg::ref_ptr<LightManagerCullCallback> mCullCallback;
     };

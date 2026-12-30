@@ -10,6 +10,7 @@
 
 #include "../mwinput/actions.hpp"
 
+#include "../mwrender/filmrecorder.hpp"
 #include "../mwrender/postprocessor.hpp"
 #include "../mwrender/renderingmanager.hpp"
 
@@ -65,6 +66,11 @@ namespace MWLua
         api["takeScreenshot"] = [context]() {
             context.mLuaManager->addAction(
                 [] { MWBase::Environment::get().getInputManager()->executeAction(MWInput::A_Screenshot); });
+        };
+
+        // Films every frame into screenshots/film/<name>.avi with an even time step; without a name filming stops.
+        api["film"] = [](sol::optional<std::string> name, sol::optional<int> framesPerSecond) {
+            MWRender::FilmRecorder::instance().request(name.value_or(std::string()), framesPerSecond.value_or(30));
         };
 
         api["NAV_MESH_RENDER_MODE"]

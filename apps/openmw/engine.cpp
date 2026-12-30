@@ -83,6 +83,7 @@
 #include "mwworld/datetimemanager.hpp"
 #include "mwworld/worldimp.hpp"
 
+#include "mwrender/filmrecorder.hpp"
 #include "mwrender/vismask.hpp"
 
 #include "mwclass/classes.hpp"
@@ -1003,6 +1004,7 @@ void OMW::Engine::prepareEngine()
     mScreenCaptureHandler = new osgViewer::ScreenCaptureHandler(mScreenCaptureOperation);
 
     mViewer->addEventHandler(mScreenCaptureHandler);
+    MWRender::FilmRecorder::instance().setUp(mViewer.get(), mCfgMgr.getScreenshotPath() / "film");
 
     mL10nManager = std::make_unique<L10n::Manager>(mVFS.get());
     mL10nManager->setPreferredLocales(Settings::general().mPreferredLocales, Settings::general().mGmstOverridesL10n);
@@ -1290,9 +1292,11 @@ void OMW::Engine::go()
     const std::chrono::steady_clock::duration maxSimulationInterval(std::chrono::milliseconds(200));
     while (!mViewer->done() && !mStateManager->hasQuitRequest())
     {
-        const double dt = std::chrono::duration_cast<std::chrono::duration<double>>(
-                              std::min(frameRateLimiter.getLastFrameDuration(), maxSimulationInterval))
-                              .count()
+        const double filmed = MWRender::FilmRecorder::instance().beginFrame();
+        const double dt = (filmed > 0 ? filmed
+                                      : std::chrono::duration_cast<std::chrono::duration<double>>(
+                                            std::min(frameRateLimiter.getLastFrameDuration(), maxSimulationInterval))
+                                            .count())
             * timeManager.getSimulationTimeScale();
 
         mViewer->advance(timeManager.getRenderingSimulationTime());

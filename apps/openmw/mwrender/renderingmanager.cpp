@@ -1,6 +1,7 @@
 #include "renderingmanager.hpp"
 
 #include <cstdlib>
+#include <map>
 #include <sstream>
 
 #include <osg/ClipControl>
@@ -53,6 +54,7 @@
 #include <components/terrain/quadtreeworld.hpp>
 #include <components/terrain/terraingrid.hpp>
 
+#include <components/esm/util.hpp>
 #include <components/esm3/loadcell.hpp>
 #include <components/esm4/loadcell.hpp>
 

@@ -153,6 +153,7 @@ namespace Shader
         , mAdditiveBlending(false)
         , mDiffuseHeight(false)
         , mNormalHeight(false)
+        , mRock(0)
         , mReconstructNormalZ(false)
         , mTexStageRequiringTangents(-1)
         , mSoftParticles(false)
@@ -327,6 +328,23 @@ namespace Shader
                         else
                             Log(Debug::Error) << "ShaderVisitor encountered unknown texture " << texture;
                     }
+                }
+            }
+
+            if (diffuseMap != nullptr && diffuseMap->getImage(0))
+            {
+                // A small file next to a picture says that it is rock: "tx_rock_03_rock.txt", in caves "_cave.txt"
+                const std::string& file = diffuseMap->getImage(0)->getFileName();
+                const std::size_t dot = file.rfind('.');
+                if (dot != std::string::npos)
+                {
+                    const std::string base = file.substr(0, dot);
+                    if (mImageManager.getVFS()->exists(VFS::Path::Normalized(base + "_rock.txt")))
+                        mRequirements.back().mRock = 1;
+                    else if (mImageManager.getVFS()->exists(VFS::Path::Normalized(base + "_cave.txt")))
+                        mRequirements.back().mRock = 2;
+                    else
+                        mRequirements.back().mRock = 0;
                 }
             }
 
@@ -549,6 +567,7 @@ namespace Shader
 
         defineMap["diffuseParallax"] = reqs.mDiffuseHeight ? "1" : "0";
         defineMap["parallax"] = reqs.mNormalHeight ? "1" : "0";
+        defineMap["rockMap"] = std::to_string(reqs.mRock);
         defineMap["reconstructNormalZ"] = reqs.mReconstructNormalZ ? "1" : "0";
         defineMap["alphaFunc"] = std::to_string(reqs.mAlphaFunc);
         defineMap["additiveBlending"] = reqs.mAdditiveBlending ? "1" : "0";

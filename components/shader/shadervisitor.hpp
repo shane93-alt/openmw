@@ -101,6 +101,7 @@ namespace Shader
 
             bool mDiffuseHeight; // true if diffuse map has height info in alpha channel
             bool mNormalHeight; // true if normal map has height info in alpha channel
+            int mRock; // painted from all sides in world space: 1 in the open, 2 in caves
             bool mReconstructNormalZ; // used for red-green normal maps (e.g. BC5)
 
             // -1 == no tangents required

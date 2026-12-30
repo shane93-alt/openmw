@@ -9,6 +9,9 @@
 #include <components/stereo/multiview.hpp>
 #include <components/stereo/stereomanager.hpp>
 
+#include <components/settings/values.hpp>
+
+#include "opaqueorder.hpp"
 #include "postprocessor.hpp"
 
 namespace MWRender
@@ -18,6 +21,8 @@ namespace MWRender
         : mViewportStateset(nullptr)
         , mPostProcessor(pp)
     {
+        if (Settings::camera().mDrawNearFirst || Settings::camera().mDepthFirstSize > 0.f)
+            mOpaqueOrder = new OpaqueOrder(Settings::camera().mDrawNearFirst, Settings::camera().mDepthFirstSize);
         if (Stereo::getStereo() || PostProcessor::getRenderScale() < 1.f)
         {
             mViewportStateset = new osg::StateSet();
@@ -68,6 +73,9 @@ namespace MWRender
             if (Stereo::getMultiview() && !renderStage->getDrawCallback())
                 Stereo::setMultiviewMSAAResolveCallback(renderStage);
         }
+
+        if (mOpaqueOrder)
+            mOpaqueOrder->prepare(renderStage);
 
         if (mViewportStateset)
         {

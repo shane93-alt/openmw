@@ -15,6 +15,7 @@ namespace osg
 
 namespace MWRender
 {
+    class OpaqueOrder;
     class PostProcessor;
     class PingPongCull : public SceneUtil::NodeCallback<PingPongCull, osg::Node*, osgUtil::CullVisitor*>
     {
@@ -28,6 +29,7 @@ namespace MWRender
         std::array<osg::Matrixf, 2> mLastViewMatrix;
         osg::ref_ptr<osg::StateSet> mViewportStateset;
         osg::ref_ptr<osg::Viewport> mViewport;
+        osg::ref_ptr<OpaqueOrder> mOpaqueOrder;
         PostProcessor* mPostProcessor;
     };
 }

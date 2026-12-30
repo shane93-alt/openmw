@@ -838,6 +838,9 @@ namespace Shader
             case Slot::GroundMap:
                 slotDescr = "ground map";
                 break;
+            case Slot::Roads:
+                slotDescr = "roads";
+                break;
             default:
                 slotDescr = "UNKNOWN";
         }

@@ -88,6 +88,7 @@ namespace Shader
             LampShadows,
             BounceLight,
             GroundMap,
+            Roads,
             SLOT_COUNT
         };
 

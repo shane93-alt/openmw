@@ -1,5 +1,6 @@
 #include "renderingmanager.hpp"
 
+#include <array>
 #include <cstdlib>
 #include <map>
 #include <sstream>
@@ -203,6 +204,52 @@ namespace MWRender
     namespace
     {
         // Rays from other threads need a physics world that expects them
+        constexpr VFS::Path::NormalizedView sRoadMap("textures/road map.dds");
+        constexpr VFS::Path::NormalizedView sRoadArea("textures/road map.txt");
+
+        bool hasRoads(const VFS::Manager& vfs)
+        {
+            return vfs.exists(sRoadMap) && vfs.exists(sRoadArea);
+        }
+
+        // Where the roads are, how far every spot is from their edge, and what they are made of. The ground looks it up.
+        void addRoads(Resource::ResourceSystem& resourceSystem, osg::StateSet& stateset)
+        {
+            osg::Vec4f area;
+            const Files::IStreamPtr stream = resourceSystem.getVFS()->get(sRoadArea);
+            *stream >> area.x() >> area.y() >> area.z() >> area.w();
+
+            constexpr std::array<std::pair<const char*, VFS::Path::NormalizedView>, 5> pictures{ {
+                { "roadMap", sRoadMap },
+                { "roadDirt", VFS::Path::NormalizedView("textures/road dirt.dds") },
+                { "roadDirtRelief", VFS::Path::NormalizedView("textures/road dirt relief.dds") },
+                { "roadStone", VFS::Path::NormalizedView("textures/road stone.dds") },
+                { "roadStoneRelief", VFS::Path::NormalizedView("textures/road stone relief.dds") },
+            } };
+            int unit = resourceSystem.getSceneManager()->getShaderManager().reserveGlobalTextureUnits(
+                Shader::ShaderManager::Slot::Roads, static_cast<int>(pictures.size()));
+            for (const auto& [name, path] : pictures)
+            {
+                osg::ref_ptr<osg::Texture2D> texture
+                    = new osg::Texture2D(resourceSystem.getImageManager()->getImage(path));
+                const auto wrap = path == sRoadMap ? osg::Texture::CLAMP_TO_EDGE : osg::Texture::REPEAT;
+                texture->setWrap(osg::Texture::WRAP_S, wrap);
+                texture->setWrap(osg::Texture::WRAP_T, wrap);
+                texture->setResizeNonPowerOfTwoHint(false);
+                if (path == sRoadMap)
+                {
+                    texture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+                    texture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+                }
+                else
+                    resourceSystem.getSceneManager()->applyFilterSettings(texture);
+                stateset.setTextureAttribute(unit, texture, osg::StateAttribute::ON);
+                stateset.addUniform(new osg::Uniform(name, unit));
+                ++unit;
+            }
+            stateset.addUniform(new osg::Uniform("roadArea", area));
+        }
+
         bool useBouncedLight()
         {
             return Settings::shadows().mBouncedLight > 0 && Settings::shadows().mLampShadows > 0
@@ -281,6 +328,7 @@ namespace MWRender
         globalDefines["preLightEnv"] = Settings::shaders().mApplyLightingToEnvironmentMaps ? "1" : "0";
         globalDefines["bounceLight"] = useBouncedLight() ? "1" : "0";
         globalDefines["groundMap"] = "1";
+        globalDefines["roadMap"] = hasRoads(*mResourceSystem->getVFS()) ? "1" : "0";
         globalDefines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
         const bool exponentialFog = Settings::fog().mExponentialFog;
         globalDefines["radialFog"] = (exponentialFog || Settings::fog().mRadialFog) ? "1" : "0";
@@ -422,6 +470,9 @@ namespace MWRender
             mResourceSystem->getSceneManager()->getShaderManager().reserveGlobalTextureUnits(
                 Shader::ShaderManager::Slot::GroundMap));
         sceneRoot->setGroundMap(mGroundMap);
+
+        if (hasRoads(*mResourceSystem->getVFS()))
+            addRoads(*mResourceSystem, *sceneRoot->getOrCreateStateSet());
 
         osg::Camera::CullingMode cullingMode = osg::Camera::DEFAULT_CULLING | osg::Camera::FAR_PLANE_CULLING;
 
@@ -739,68 +790,79 @@ namespace MWRender
         mGroundMap->setPainter([storage = mTerrainStorage.get(), worldspace = mGroundWorldspace,
                                    usual = std::move(usual)](int cellX, int cellY) {
             constexpr int corners = SceneUtil::GroundMap::sCorners;
-            constexpr float cells = SceneUtil::GroundMap::sCells;
-            const osg::Vec2f center(cellX + 0.5f, cellY + 0.5f);
-
-            osg::ref_ptr<osg::Vec3Array> positions = new osg::Vec3Array;
-            osg::ref_ptr<osg::Vec3Array> normals = new osg::Vec3Array;
-            osg::ref_ptr<osg::Vec4ubArray> tints = new osg::Vec4ubArray;
-            storage->fillVertexBuffers(0, cells, center, worldspace, *positions, *normals, *tints);
-
-            Terrain::Storage::ImageVector blendmaps;
-            std::vector<Terrain::LayerInfo> layers;
-            storage->getBlendmaps(cells, center, blendmaps, layers, worldspace);
-
-            std::vector<osg::Vec3f> colors;
-            for (const Terrain::LayerInfo& layer : layers)
-            {
-                std::string_view name = layer.mDiffuseMap.value();
-                if (const std::size_t slash = name.rfind('/'); slash != std::string_view::npos)
-                    name.remove_prefix(slash + 1);
-                if (const std::size_t dot = name.rfind('.'); dot != std::string_view::npos)
-                    name = name.substr(0, dot);
-                const auto found = usual.find(name);
-                colors.push_back(found == usual.end() ? osg::Vec3f(0.29f, 0.26f, 0.21f) : found->second);
-            }
-
-            const int tiles = blendmaps.empty() ? 0 : blendmaps.front()->s();
-            const auto tile = [&](int x, int y) {
-                if (tiles == 0)
-                    return colors.empty() ? osg::Vec3f(0.29f, 0.26f, 0.21f) : colors.front();
-                x = std::clamp(x, 0, tiles / 2 - 1) * 2;
-                y = std::clamp(y, 0, tiles / 2 - 1) * 2;
-                for (std::size_t i = 0; i < blendmaps.size(); ++i)
-                    if (blendmaps[i]->data()[y * tiles + x] > 127)
-                        return colors[i];
-                return colors.front();
-            };
+            constexpr int cells = SceneUtil::GroundMap::sCells;
 
             osg::ref_ptr<osg::Image> image = new osg::Image;
             image->allocateImage(corners, corners, 1, GL_RGBA, GL_FLOAT);
             image->setInternalTextureFormat(GL_RGBA32F_ARB);
             float* const data = reinterpret_cast<float*>(image->data());
-            for (std::size_t i = 0; i < positions->size(); ++i)
+            std::fill(data, data + corners * corners * 4, -1e6f);
+
+            // The storage gives out whole cells, or two or four at a time, but never three
+            for (int part = 0; part < cells * cells; ++part)
             {
-                const osg::Vec3f& position = (*positions)[i];
-                const int x = static_cast<int>(std::lround((position.x() / (cells * 8192.f) + 0.5f) * (corners - 1)));
-                const int y = static_cast<int>(std::lround((position.y() / (cells * 8192.f) + 0.5f) * (corners - 1)));
-                if (x < 0 || y < 0 || x >= corners || y >= corners)
-                    continue;
-                // four corners to a tile, and the pictures start one tile early in the east-west direction
-                const float u = x / 4.f + 0.5f;
-                const float v = y / 4.f - 0.5f;
-                const int left = static_cast<int>(std::floor(u));
-                const int low = static_cast<int>(std::floor(v));
-                const float a = u - left;
-                const float b = v - low;
-                const osg::Vec3f color = (tile(left, low) * (1.f - a) + tile(left + 1, low) * a) * (1.f - b)
-                    + (tile(left, low + 1) * (1.f - a) + tile(left + 1, low + 1) * a) * b;
-                const osg::Vec4ub& tint = (*tints)[i];
-                float* const out = data + (y * corners + x) * 4;
-                out[0] = color.x() * tint.r() / 255.f;
-                out[1] = color.y() * tint.g() / 255.f;
-                out[2] = color.z() * tint.b() / 255.f;
-                out[3] = position.z();
+                const int partX = part % cells;
+                const int partY = part / cells;
+                const osg::Vec2f center(cellX - cells / 2 + partX + 0.5f, cellY - cells / 2 + partY + 0.5f);
+
+                osg::ref_ptr<osg::Vec3Array> positions = new osg::Vec3Array;
+                osg::ref_ptr<osg::Vec3Array> normals = new osg::Vec3Array;
+                osg::ref_ptr<osg::Vec4ubArray> tints = new osg::Vec4ubArray;
+                storage->fillVertexBuffers(0, 1.f, center, worldspace, *positions, *normals, *tints);
+
+                Terrain::Storage::ImageVector blendmaps;
+                std::vector<Terrain::LayerInfo> layers;
+                storage->getBlendmaps(1.f, center, blendmaps, layers, worldspace);
+
+                std::vector<osg::Vec3f> colors;
+                for (const Terrain::LayerInfo& layer : layers)
+                {
+                    std::string_view name = layer.mDiffuseMap.value();
+                    if (const std::size_t slash = name.rfind('/'); slash != std::string_view::npos)
+                        name.remove_prefix(slash + 1);
+                    if (const std::size_t dot = name.rfind('.'); dot != std::string_view::npos)
+                        name = name.substr(0, dot);
+                    const auto found = usual.find(name);
+                    colors.push_back(found == usual.end() ? osg::Vec3f(0.29f, 0.26f, 0.21f) : found->second);
+                }
+
+                const int size = blendmaps.empty() ? 0 : blendmaps.front()->s();
+                const auto tile = [&](int x, int y) {
+                    if (colors.empty())
+                        return osg::Vec3f(0.29f, 0.26f, 0.21f);
+                    if (size == 0)
+                        return colors.front();
+                    x = std::clamp(x, 0, size / 2 - 1) * 2;
+                    y = std::clamp(y, 0, size / 2 - 1) * 2;
+                    for (std::size_t i = 0; i < blendmaps.size() && i < colors.size(); ++i)
+                        if (blendmaps[i]->data()[y * size + x] > 127)
+                            return colors[i];
+                    return colors.front();
+                };
+
+                for (std::size_t i = 0; i < positions->size(); ++i)
+                {
+                    const osg::Vec3f& position = (*positions)[i];
+                    const int x = static_cast<int>(std::lround((position.x() / 8192.f + 0.5f) * 64.f));
+                    const int y = static_cast<int>(std::lround((position.y() / 8192.f + 0.5f) * 64.f));
+                    if (x < 0 || y < 0 || x > 64 || y > 64)
+                        continue;
+                    // four corners to a tile, and the pictures start one tile early in the east-west direction
+                    const float u = x / 4.f + 0.5f;
+                    const float v = y / 4.f - 0.5f;
+                    const int left = static_cast<int>(std::floor(u));
+                    const int low = static_cast<int>(std::floor(v));
+                    const float a = u - left;
+                    const float b = v - low;
+                    const osg::Vec3f color = (tile(left, low) * (1.f - a) + tile(left + 1, low) * a) * (1.f - b)
+                        + (tile(left, low + 1) * (1.f - a) + tile(left + 1, low + 1) * a) * b;
+                    const osg::Vec4ub& tint = (*tints)[i];
+                    float* const out = data + ((partY * 64 + y) * corners + partX * 64 + x) * 4;
+                    out[0] = color.x() * tint.r() / 255.f;
+                    out[1] = color.y() * tint.g() / 255.f;
+                    out[2] = color.z() * tint.b() / 255.f;
+                    out[3] = position.z();
+                }
             }
             return image;
         });

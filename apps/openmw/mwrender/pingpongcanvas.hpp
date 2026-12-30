@@ -86,6 +86,15 @@ namespace MWRender
         osg::ref_ptr<osg::Texture> mTextureNormals;
         osg::ref_ptr<osg::Texture> mTextureDistortion;
 
+        void measure(osg::GLExtensions* ext, size_t slot) const;
+
+        static constexpr size_t sMeasureFrames = 4;
+        static constexpr size_t sMeasureSlots = 16;
+        mutable std::array<std::array<unsigned int, sMeasureSlots>, sMeasureFrames> mQueries{};
+        mutable std::array<size_t, sMeasureFrames> mQueriesUsed{};
+        mutable std::array<double, sMeasureSlots> mPassTimes{};
+        mutable size_t mMeasured = 0;
+
         mutable bool mDirty = false;
         mutable std::vector<Fx::Types::RenderTarget> mDirtyAttachments;
         mutable osg::ref_ptr<osg::Viewport> mRenderViewport;

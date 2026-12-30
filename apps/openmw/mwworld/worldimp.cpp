@@ -267,6 +267,10 @@ namespace MWWorld
 
         mWeatherManager = std::make_unique<MWWorld::WeatherManager>(*mRendering, mStore, *mWeatherStore);
         mRendering->preloadCommonAssets(*mWeatherStore.get());
+        mRendering->startBouncedLight(
+            [physics = mPhysics.get()](const osg::Vec3f& from, const osg::Vec3f& to, SceneUtil::BounceLight::Hit& hit) {
+                return physics->castRayStatic(from, to, hit.mPosition, hit.mNormal, hit.mGround);
+            });
 
         mWorldScene = std::make_unique<Scene>(*this, *mRendering.get(), mPhysics.get(), *mNavigator);
     }
@@ -509,6 +513,10 @@ namespace MWWorld
         // Must be cleared before mRendering is destroyed
         if (mProjectileManager)
             mProjectileManager->clear();
+
+        // Its threads look into the physics world
+        if (mRendering)
+            mRendering->stopBouncedLight();
 
         if (Settings::navigator().mWaitForAllJobsOnExit && mNavigator != nullptr)
         {

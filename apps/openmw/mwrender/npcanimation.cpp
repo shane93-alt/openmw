@@ -913,6 +913,11 @@ namespace MWRender
         }
     }
 
+    bool NpcAnimation::wantsBodyMotion() const
+    {
+        return mViewMode == VM_Normal;
+    }
+
     void NpcAnimation::addControllers()
     {
         Animation::addControllers();

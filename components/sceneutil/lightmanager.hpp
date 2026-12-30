@@ -24,6 +24,7 @@ namespace SceneUtil
     using DoubleBuffer = std::array<T, 2>;
 
     class LampShadows;
+    class BounceLight;
 
     class Light
     {
@@ -250,6 +251,9 @@ namespace SceneUtil
         void setSunlight(std::shared_ptr<Light> sun);
         const std::shared_ptr<Light>& getSunlight() const;
 
+        void setBounceLight(std::shared_ptr<BounceLight> bounceLight);
+        const std::shared_ptr<BounceLight>& getBounceLight() const { return mBounceLight; }
+
         void setLampShadows(std::shared_ptr<LampShadows> lampShadows);
         const std::shared_ptr<LampShadows>& getLampShadows() const { return mLampShadows; }
 
@@ -318,6 +322,7 @@ namespace SceneUtil
         std::shared_ptr<PPLightBuffer> mPPLightBuffer;
 
         std::shared_ptr<LampShadows> mLampShadows;
+        std::shared_ptr<BounceLight> mBounceLight;
 
         osg::ref_ptr<LightManagerCullCallback> mCullCallback;
     };

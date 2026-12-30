@@ -1,7 +1,9 @@
 #include "pingpongcanvas.hpp"
 
 #include <cassert>
+#include <string>
 
+#include <components/debug/debuglog.hpp>
 #include <components/settings/values.hpp>
 #include <components/shader/shadermanager.hpp>
 #include <components/stereo/multiview.hpp>
@@ -11,6 +13,13 @@
 #include <osg/Texture2DArray>
 
 #include "postprocessor.hpp"
+
+#ifndef GL_TIMESTAMP
+#define GL_TIMESTAMP 0x8E28
+#endif
+#ifndef GL_QUERY_RESULT
+#define GL_QUERY_RESULT 0x8866
+#endif
 
 namespace MWRender
 {
@@ -128,6 +137,38 @@ namespace MWRender
         drawGeometry(renderInfo);
         state.popStateSet();
         state.apply();
+    }
+
+    // Reads what the graphics card noted a few frames ago, then has it note the time now
+    void PingPongCanvas::measure(osg::GLExtensions* ext, size_t slot) const
+    {
+        const size_t frame = mMeasured % sMeasureFrames;
+        if (slot >= sMeasureSlots)
+            return;
+        if (mQueries[frame][0] == 0)
+            ext->glGenQueries(static_cast<GLsizei>(sMeasureSlots), mQueries[frame].data());
+        if (slot == 0 && mQueriesUsed[frame] > 1)
+        {
+            GLuint64 last = 0;
+            for (size_t i = 0; i < mQueriesUsed[frame]; ++i)
+            {
+                GLuint64 time = 0;
+                ext->glGetQueryObjectui64v(mQueries[frame][i], GL_QUERY_RESULT, &time);
+                if (i > 0)
+                    mPassTimes[i - 1] += static_cast<double>(time - last) / 1e6;
+                last = time;
+            }
+            if (mMeasured % 240 == 0)
+            {
+                std::string line = "Shader times, ms:";
+                for (size_t i = 0; i + 1 < mQueriesUsed[frame]; ++i)
+                    line += " " + std::to_string(mPassTimes[i] / 240.0).substr(0, 5);
+                Log(Debug::Info) << line;
+                mPassTimes.fill(0.0);
+            }
+        }
+        ext->glQueryCounter(mQueries[frame][slot], GL_TIMESTAMP);
+        mQueriesUsed[frame] = slot + 1;
     }
 
     void PingPongCanvas::drawImplementation(osg::RenderInfo& renderInfo) const
@@ -329,6 +370,11 @@ namespace MWRender
             }
         }
 
+        const bool measuring = Settings::postProcessing().mMeasurePasses && ext->isARBTimerQuerySupported;
+        size_t slot = 0;
+        if (measuring)
+            measure(ext, slot++);
+
         for (const size_t& index : filtered)
         {
             const auto& node = mPasses[index];
@@ -428,7 +474,11 @@ namespace MWRender
             }
 
             state.popStateSet();
+            if (measuring)
+                measure(ext, slot++);
         }
+        if (measuring)
+            ++mMeasured;
 
         if (Stereo::getMultiview())
         {

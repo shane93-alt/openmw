@@ -212,6 +212,11 @@ namespace MWPhysics
         RayCastingResult castSphere(const osg::Vec3f& from, const osg::Vec3f& to, float radius,
             int mask = CollisionType_Default, int group = 0xff) const override;
 
+        /// Buildings, land and doors only. Safe to call from any thread while the physics system exists.
+        /// @param normal is not turned towards the ray, unlike the result of castRay
+        bool castRayStatic(
+            const osg::Vec3f& from, const osg::Vec3f& to, osg::Vec3f& position, osg::Vec3f& normal, bool& ground) const;
+
         /// Return true if actor1 can see actor2.
         bool getLineOfSight(const MWWorld::ConstPtr& actor1, const MWWorld::ConstPtr& actor2) const override;
 

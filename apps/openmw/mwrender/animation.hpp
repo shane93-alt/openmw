@@ -50,6 +50,7 @@ namespace MWRender
 {
 
     class ResetAccumRootCallback;
+    class BodyMotion;
     class RotateController;
     class TransparencyUpdater;
 
@@ -228,6 +229,7 @@ namespace MWRender
         osg::ref_ptr<RotateController> mHeadController;
         osg::ref_ptr<RotateController> mSpineController;
         osg::ref_ptr<RotateController> mRootController;
+        std::unique_ptr<BodyMotion> mBodyMotion;
         float mHeadYawRadians;
         float mHeadPitchRadians;
         float mUpperBodyYawRadians;
@@ -312,6 +314,11 @@ namespace MWRender
          * be necessary to ensure correct ordering.
          */
         virtual void addControllers();
+
+        /// Actors in the world, not their arms alone and not their pictures in menus
+        virtual bool wantsBodyMotion() const;
+        void updateBodyMotion(float duration);
+
 
         void removeFromSceneImpl();
 

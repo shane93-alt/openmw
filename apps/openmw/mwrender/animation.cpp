@@ -57,6 +57,13 @@
 #include "../mwworld/containerstore.hpp"
 #include "../mwworld/esmstore.hpp"
 
+#include "../mwmechanics/creaturestats.hpp"
+
+#include "../mwphysics/collisiontype.hpp"
+#include "../mwphysics/raycasting.hpp"
+
+#include "bodymotion.hpp"
+
 #include "../mwmechanics/character.hpp" // FIXME: for MWMechanics::Priority
 #include "../mwmechanics/weapontype.hpp"
 
@@ -1443,6 +1450,9 @@ namespace MWRender
                     osg::Quat(mHeadPitchRadians, osg::Vec3f(1, 0, 0)) * osg::Quat(yaw, osg::Vec3f(0, 0, 1)));
         }
 
+        if (mBodyMotion != nullptr)
+            updateBodyMotion(duration);
+
         return movement;
     }
 
@@ -1949,11 +1959,79 @@ namespace MWRender
         }
     }
 
+    namespace
+    {
+        bool isAnimated(osg::MatrixTransform* node)
+        {
+            for (osg::Callback* cb = node->getUpdateCallback(); cb != nullptr; cb = cb->getNestedCallback())
+                if (dynamic_cast<NifAnimBlendController*>(cb) || dynamic_cast<BoneAnimBlendController*>(cb)
+                    || dynamic_cast<SceneUtil::KeyframeController*>(cb))
+                    return true;
+            return false;
+        }
+    }
+
     void Animation::addControllers()
     {
         mHeadController = addRotateController("bip01 head");
         mSpineController = addRotateController("bip01 spine1");
         mRootController = addRotateController("bip01");
+
+        if (!Settings::game().mBodyMotion || mObjectRoot == nullptr || !wantsBodyMotion())
+        {
+            mBodyMotion.reset();
+            return;
+        }
+        if (mBodyMotion == nullptr)
+            mBodyMotion = std::make_unique<BodyMotion>();
+        mBodyMotion->attach(
+            mObjectRoot.get(),
+            [&](std::string_view bone) -> osg::MatrixTransform* {
+                const auto iter = getNodeMap().find(bone);
+                if (iter == getNodeMap().end() || !isAnimated(iter->second)
+                    || dynamic_cast<osgAnimation::Bone*>(iter->second.get()) != nullptr)
+                    return nullptr;
+                return iter->second.get();
+            },
+            [&](osg::MatrixTransform* node, osg::Callback* callback) {
+                node->addUpdateCallback(callback);
+                mActiveControllers.emplace_back(node, callback);
+            });
+    }
+
+    bool Animation::wantsBodyMotion() const
+    {
+        return !mPtr.isEmpty() && mPtr.getClass().isActor() && !mPtr.getClass().isNpc();
+    }
+
+    void Animation::updateBodyMotion(float duration)
+    {
+        if (mPtr.isEmpty() || !mPtr.isInCell() || !mPtr.getClass().isActor())
+            return;
+        MWBase::World* const world = MWBase::Environment::get().getWorld();
+        const MWMechanics::CreatureStats& stats = mPtr.getClass().getCreatureStats(mPtr);
+
+        BodyMotion::State state;
+        state.mPosition = mPtr.getRefData().getPosition().asVec3();
+        state.mYaw = mPtr.getRefData().getPosition().rot[2];
+        state.mAlive = !stats.isDead() && !stats.isParalyzed();
+        state.mStanding = !stats.getKnockedDown() && !world->isFlying(mPtr) && !world->isSwimming(mPtr)
+            && world->isOnGround(mPtr) && std::abs(mLegsYawRadians) < 0.02f && std::abs(mBodyPitchRadians) < 0.02f;
+        const osg::Vec3f away = state.mPosition - world->getPlayerPtr().getRefData().getPosition().asVec3();
+        state.mNear = away.length2() < 1600.f * 1600.f;
+
+        const MWPhysics::RayCastingInterface* const rays = world->getRayCasting();
+        mBodyMotion->update(duration, state,
+            [rays](const osg::Vec3f& position, float range, float& height, osg::Vec3f& normal) {
+                const osg::Vec3f up(0.f, 0.f, range);
+                const MWPhysics::RayCastingResult result = rays->castRay(position + up, position - up,
+                    MWPhysics::CollisionType_World | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_Door);
+                if (!result.mHit)
+                    return false;
+                height = result.mHitPos.z();
+                normal = result.mHitNormal;
+                return true;
+            });
     }
 
     osg::ref_ptr<RotateController> Animation::addRotateController(std::string_view bone)
@@ -1963,18 +2041,7 @@ namespace MWRender
             return nullptr;
         osg::MatrixTransform* node = iter->second;
 
-        bool foundKeyframeCtrl = false;
-        osg::Callback* cb = node->getUpdateCallback();
-        while (cb)
-        {
-            if (dynamic_cast<NifAnimBlendController*>(cb) || dynamic_cast<BoneAnimBlendController*>(cb)
-                || dynamic_cast<SceneUtil::KeyframeController*>(cb))
-            {
-                foundKeyframeCtrl = true;
-                break;
-            }
-            cb = cb->getNestedCallback();
-        }
+        const bool foundKeyframeCtrl = isAnimated(node);
         // Note: AnimBlendController also does the reset so if one is present - we should add the rotation node
         // Without KeyframeController the orientation will not be reseted each frame, so
         // RotateController shouldn't be used for such nodes.

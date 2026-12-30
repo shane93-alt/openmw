@@ -5,6 +5,7 @@
 #include "renderinginterface.hpp"
 #include "rendermode.hpp"
 
+#include <components/sceneutil/bouncelight.hpp>
 #include <components/settings/settings.hpp>
 #include <components/vfs/pathutil.hpp>
 
@@ -270,6 +271,9 @@ namespace MWRender
         Debug::DebugDrawer& getDebugDrawer() const { return *mDebugDraw; }
 
         LandManager* getLandManager() const;
+
+        void startBouncedLight(SceneUtil::BounceLight::RayCaster rayCaster);
+        void stopBouncedLight();
 
         bool toggleBorders();
 

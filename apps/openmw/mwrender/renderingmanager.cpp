@@ -34,6 +34,7 @@
 
 #include <components/sceneutil/cullsafeboundsvisitor.hpp>
 #include <components/sceneutil/depth.hpp>
+#include <components/sceneutil/bouncelight.hpp>
 #include <components/sceneutil/lampshadows.hpp>
 #include <components/sceneutil/lightmanager.hpp>
 #include <components/sceneutil/material.hpp>
@@ -197,6 +198,16 @@ namespace MWRender
         Resource::ResourceSystem* mResourceSystem;
     };
 
+    namespace
+    {
+        // Rays from other threads need a physics world that expects them
+        bool useBouncedLight()
+        {
+            return Settings::shadows().mBouncedLight > 0 && Settings::shadows().mLampShadows > 0
+                && Settings::physics().mAsyncNumThreads > 0;
+        }
+    }
+
     RenderingManager::RenderingManager(osgViewer::Viewer* viewer, osg::ref_ptr<osg::Group> rootNode,
         Resource::ResourceSystem* resourceSystem, const std::shared_ptr<SceneUtil::WorkQueue>& workQueue,
         DetourNavigator::Navigator& navigator, const MWWorld::GroundcoverStore& groundcoverStore,
@@ -266,6 +277,7 @@ namespace MWRender
         globalDefines["forcePPL"] = Settings::shaders().mForcePerPixelLighting ? "1" : "0";
         globalDefines["clamp"] = Settings::shaders().mClampLighting ? "1" : "0";
         globalDefines["preLightEnv"] = Settings::shaders().mApplyLightingToEnvironmentMaps ? "1" : "0";
+        globalDefines["bounceLight"] = useBouncedLight() ? "1" : "0";
         globalDefines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
         const bool exponentialFog = Settings::fog().mExponentialFog;
         globalDefines["radialFog"] = (exponentialFog || Settings::fog().mRadialFog) ? "1" : "0";
@@ -397,6 +409,11 @@ namespace MWRender
                 Mask_Scene | Mask_Object | Mask_Static | Mask_Actor | Mask_Player, Mask_RenderToTexture,
                 Settings::shadows().mLampShadows));
         }
+
+        if (useBouncedLight())
+            sceneRoot->setBounceLight(std::make_shared<SceneUtil::BounceLight>(mViewer->getCamera(),
+                mResourceSystem->getSceneManager()->getShaderManager().reserveGlobalTextureUnits(
+                    Shader::ShaderManager::Slot::BounceLight)));
 
         osg::Camera::CullingMode cullingMode = osg::Camera::DEFAULT_CULLING | osg::Camera::FAR_PLANE_CULLING;
 
@@ -688,6 +705,20 @@ namespace MWRender
         mPostProcessor->getStateUpdater()->setIsInterior(!enabled);
         if (const auto& lampShadows = mSceneRoot->getLampShadows())
             lampShadows->setOutdoors(enabled);
+        if (const auto& bounceLight = mSceneRoot->getBounceLight())
+            bounceLight->setOutdoors(enabled);
+    }
+
+    void RenderingManager::startBouncedLight(SceneUtil::BounceLight::RayCaster rayCaster)
+    {
+        if (const auto& bounceLight = mSceneRoot->getBounceLight())
+            bounceLight->start(std::move(rayCaster), Settings::shadows().mBouncedLight);
+    }
+
+    void RenderingManager::stopBouncedLight()
+    {
+        if (const auto& bounceLight = mSceneRoot->getBounceLight())
+            bounceLight->stop();
     }
 
     bool RenderingManager::toggleBorders()
@@ -744,6 +775,8 @@ namespace MWRender
     void RenderingManager::configureFog(const MWWorld::Cell& cell)
     {
         mFog->configure(mViewDistance, cell);
+        if (const auto& bounceLight = mSceneRoot->getBounceLight(); bounceLight && !cell.isExterior())
+            bounceLight->forget();
     }
 
     void RenderingManager::configureFog(

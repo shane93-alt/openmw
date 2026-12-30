@@ -12,6 +12,7 @@
 #include <components/sceneutil/util.hpp>
 #include <components/shader/shadermanager.hpp>
 
+#include "bouncelight.hpp"
 #include "lampshadows.hpp"
 #include "memorybarrier.hpp"
 
@@ -240,6 +241,7 @@ namespace SceneUtil
 
             if (node->getLampShadows())
                 node->getLampShadows()->setDefaults(stateset);
+            BounceLight::setDefaults(stateset);
 
             if (node->getClusteredLighting())
             {
@@ -297,6 +299,8 @@ namespace SceneUtil
 
             if (node->getLampShadows())
                 node->getLampShadows()->apply(stateset, *viewMatrix);
+            if (node->getBounceLight())
+                node->getBounceLight()->apply(stateset, frame);
 
             if (node->getClusteredLighting())
             {
@@ -423,10 +427,18 @@ namespace SceneUtil
         mCullCallback->reset();
     }
 
+    void LightManager::setBounceLight(std::shared_ptr<BounceLight> bounceLight)
+    {
+        mBounceLight = std::move(bounceLight);
+        mCullCallback->reset();
+    }
+
     void LightManager::updateLampShadows(size_t frameNum)
     {
         if (mLampShadows)
             mLampShadows->update(mLights, mSun.get(), mPointLightRadiusMultiplier, frameNum);
+        if (mBounceLight)
+            mBounceLight->update(mLights, mSun.get(), mPointLightRadiusMultiplier, frameNum);
     }
 
     bool LightManager::getClusteredLighting() const

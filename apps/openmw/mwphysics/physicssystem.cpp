@@ -11,6 +11,7 @@
 #include <BulletCollision/CollisionShapes/btConeShape.h>
 #include <BulletCollision/CollisionShapes/btSphereShape.h>
 #include <BulletCollision/CollisionShapes/btStaticPlaneShape.h>
+#include <BulletCollision/NarrowPhaseCollision/btRaycastCallback.h>
 
 #include <LinearMath/btIDebugDraw.h>
 #include <LinearMath/btQuickprof.h>
@@ -243,6 +244,41 @@ namespace MWPhysics
                 result.mHitObject = ptrHolder->getPtr();
         }
         return result;
+    }
+
+    bool PhysicsSystem::castRayStatic(
+        const osg::Vec3f& from, const osg::Vec3f& to, osg::Vec3f& position, osg::Vec3f& normal, bool& ground) const
+    {
+        struct Callback : btCollisionWorld::ClosestRayResultCallback
+        {
+            using btCollisionWorld::ClosestRayResultCallback::ClosestRayResultCallback;
+            bool mGround = false;
+
+            btScalar addSingleResult(btCollisionWorld::LocalRayResult& rayResult, bool normalInWorldSpace) override
+            {
+                // The object may be gone once the ray test is over
+                mGround = rayResult.m_collisionObject->getBroadphaseHandle()->m_collisionFilterGroup
+                    == CollisionType_HeightMap;
+                return ClosestRayResultCallback::addSingleResult(rayResult, normalInWorldSpace);
+            }
+        };
+
+        const btVector3 btFrom = Misc::Convert::toBullet(from);
+        const btVector3 btTo = Misc::Convert::toBullet(to);
+        Callback callback(btFrom, btTo);
+        callback.m_collisionFilterGroup = 0xff;
+        callback.m_collisionFilterMask = CollisionType_World | CollisionType_HeightMap | CollisionType_Door;
+        callback.m_flags |= btTriangleRaycastCallback::kF_KeepUnflippedNormal;
+        mTaskScheduler->rayTest(btFrom, btTo, callback);
+        if (!callback.hasHit())
+            return false;
+        position = Misc::Convert::toOsg(callback.m_hitPointWorld);
+        normal = Misc::Convert::toOsg(callback.m_hitNormalWorld);
+        ground = callback.mGround;
+        // Land has no underside worth telling apart by its triangles
+        if (ground && normal.z() < 0.f)
+            normal = -normal;
+        return true;
     }
 
     RayCastingResult PhysicsSystem::castSphere(

@@ -43,6 +43,10 @@
 #include "water.hpp"
 #include "waterawaretransparentbin.hpp"
 
+#ifndef GL_RGBA16F
+#define GL_RGBA16F 0x881A
+#endif
+
 namespace
 {
     struct ResizedCallback : osg::GraphicsContext::ResizedCallback
@@ -495,6 +499,13 @@ namespace MWRender
         textures[Tex_Normal]->setSourceFormat(GL_RGB);
         textures[Tex_Normal]->setSourceType(GL_HALF_FLOAT);
         textures[Tex_Normal]->setInternalFormat(GL_RGB16F);
+
+        if (Settings::postProcessing().mHdrScene)
+            for (const TextureIndex index : { Tex_Scene, Tex_OpaqueColor })
+            {
+                textures[index]->setSourceType(GL_HALF_FLOAT);
+                textures[index]->setInternalFormat(GL_RGBA16F);
+            }
 
         textures[Tex_Distortion]->setSourceFormat(GL_RGB);
         textures[Tex_Distortion]->setInternalFormat(GL_RGB);

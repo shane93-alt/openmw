@@ -19,7 +19,7 @@ varying float flySize;
 // How hot things glow
 vec3 heat(float t)
 {
-    return clamp(vec3(t * 2.6, t * t * 1.75, t * t * t * 1.25), 0.0, 1.0) * (0.6 + 0.9 * t);
+    return vec3(min(t * 2.3, 1.0), min(t * t * 1.12, 1.0), min(t * t * t * 0.62, 1.0)) * (0.55 + 0.95 * t);
 }
 
 void main()
@@ -48,9 +48,9 @@ void main()
         vec2 at = flyAt * 0.22 + vec2(chance * 7.3, chance * 3.1);
         float cloud = texture2D(impactNoise, at + vec2(0.0, -flyMore.z * 0.05)).g * 0.65 + texture2D(impactNoise, at * 2.3 + flyMore.z * 0.04).b * 0.35;
         float shape = max(1.0 - r, 0.0);
-        float cover = smoothstep(0.0, 0.55, shape * (0.45 + 1.25 * cloud) - 0.30 * age - 0.05);
+        float cover = smoothstep(0.0, 0.62, shape * (0.15 + 1.75 * cloud * cloud + 0.35 * cloud) - 0.22 * age - 0.03);
         cover *= flyColour.a * smoothstep(0.0, 0.08, age) * (1.0 - age) * soft * close;
-        vec3 colour = flyColour.rgb * impactLight * (0.72 + 0.45 * cloud + 0.15 * flyAt.y);
+        vec3 colour = flyColour.rgb * mix(impactLight, vec3(1.0), 0.18) * (0.72 + 0.45 * cloud + 0.15 * flyAt.y);
         result = vec4(colour, 1.0) * cover;
     }
     else if (kind < 2.5)
@@ -64,17 +64,18 @@ void main()
     else if (kind < 3.5)
     {
         // flame: noise eats it up from the outside
-        vec2 at = flyAt * vec2(0.17, 0.12) + vec2(chance * 9.1, chance * 5.7 - flyMore.z * 0.42);
-        float lick = texture2D(impactNoise, at).r * 0.55 + texture2D(impactNoise, at * 2.1 + vec2(0.3, -flyMore.z * 0.35)).b * 0.45;
-        vec2 body = flyAt * vec2(1.0 + 0.35 * max(flyAt.y, 0.0), 0.9);
-        body.x += (lick - 0.5) * 0.55 * (0.4 + max(flyAt.y + 0.5, 0.0));
+        vec2 at = flyAt * vec2(0.20, 0.135) + vec2(chance * 9.1, chance * 5.7 - flyMore.z * 0.42);
+        vec2 warp = texture2D(impactNoise, at * 1.3 + vec2(0.37, -flyMore.z * 0.20)).gb - 0.5;
+        float lick = texture2D(impactNoise, at + warp * 0.13).g * 0.55 + texture2D(impactNoise, at * 2.3 + warp * 0.22 + vec2(0.3, -flyMore.z * 0.30)).b * 0.45;
+        lick = smoothstep(0.22, 0.82, lick);
+        vec2 body = flyAt * vec2(1.0 + 0.35 * max(flyAt.y, 0.0), 0.9) + warp * vec2(0.9, 0.5);
         float shape = max(1.0 - length(body), 0.0);
-        float left = shape * (0.55 + 1.3 * lick) - age * 0.72;
-        float cover = smoothstep(0.02, 0.34, left) * soft * close * flyColour.a * smoothstep(0.0, 0.06, age);
-        float warm = clamp(left * 1.25 + 0.30 * (1.0 - age), 0.0, 1.0);
-        vec3 colour = heat(warm) * 1.35;
-        // young flames only add light, old ones turn into smoke
-        result = vec4(colour * cover, cover * (0.10 + 0.55 * age));
+        float left = shape * (0.22 + 1.75 * lick) - age * 0.50 * (1.25 - lick);
+        float cover = smoothstep(0.0, 0.30, left) * (1.0 - smoothstep(0.85, 1.0, length(flyAt))) * soft * close * flyColour.a * smoothstep(0.0, 0.06, age);
+        float warm = clamp(left * 1.15 + 0.22 * (1.0 - age), 0.0, 1.0);
+        vec3 colour = heat(warm) * 1.12;
+        // young flames mostly add light, old ones turn into smoke
+        result = vec4(colour * cover, cover * (0.42 + 0.45 * age));
     }
     else if (kind < 4.5)
     {

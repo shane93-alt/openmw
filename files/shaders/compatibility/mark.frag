@@ -70,7 +70,7 @@ void main()
         }
         float thick = clamp((0.5 - r) * 3.0, 0.0, 1.0);
         float dry = smoothstep(25.0, 140.0, age);
-        vec3 fresh = markColour.rgb * mix(0.62, 0.30, thick) + 0.02;
+        vec3 fresh = markColour.rgb * mix(1.25, 0.68, thick) + 0.012;
         vec3 old = fresh * vec3(0.55, 0.62, 0.62) + vec3(0.05, 0.03, 0.02);
         tint = mix(fresh, old, dry);
         // the rim dries darker
@@ -95,7 +95,7 @@ void main()
         float ice = 1.0 - smoothstep(0.35 - 0.3 * melt, 0.85 - 0.5 * melt, r);
         ice *= 0.55 + 0.65 * smoothstep(0.35, 0.75, needles + 0.35 * (1.0 - r));
         // brighter and bluer than what is below: nothing of it is taken away
-        vec3 rime = markColour.rgb * clamp(ice, 0.0, 1.0) * fade;
+        vec3 rime = markColour.rgb * vec3(0.62, 1.02, 1.62) * clamp(ice, 0.0, 1.0) * fade;
         gl_FragData[0] = vec4(rime, 0.0);
 #if !@disableNormals
         gl_FragData[1] = vec4(0.0);

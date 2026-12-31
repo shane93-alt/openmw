@@ -256,14 +256,14 @@ namespace MWRender
     {
         amount = std::clamp(amount, 0.05f, 1.f);
         const osg::Vec3f way = unit(away, osg::Vec3f(0, 1, 0));
-        const osg::Vec4f drop(colour * 0.55f, 0.94f);
-        const int count = 14 + static_cast<int>(34.f * amount);
+        const osg::Vec4f drop(colour * 0.95f, 0.96f);
+        const int count = 26 + static_cast<int>(58.f * amount);
         const int landing = 5 + static_cast<int>(9.f * amount);
         for (int i = 0; i < count; ++i)
         {
             const osg::Vec3f speed = about(way + osg::Vec3f(0, 0, 0.35f), 0.75f) * (70.f + 240.f * any() * (0.5f + amount));
             Particle& particle = add(Drop, position + anywhere() * 2.f, speed, drop,
-                0.28f + 0.55f * any() * any() + 0.25f * amount * any(), 0.f, 0.7f + 0.4f * any());
+                0.22f + 0.75f * any() * any() * any() + 0.3f * amount * any(), 0.f, 0.7f + 0.4f * any());
             particle.mFall = 1.f;
             particle.mDrag = 0.6f;
             if (i >= landing)
@@ -292,10 +292,10 @@ namespace MWRender
                 from = to;
             }
         }
-        for (int i = 0; i < 4 + static_cast<int>(5.f * amount); ++i)
+        for (int i = 0; i < 6 + static_cast<int>(8.f * amount); ++i)
         {
             Particle& mist = add(Puff, position + anywhere() * 3.f, about(way, 0.7f) * (30.f + 90.f * any()),
-                osg::Vec4f(colour * 0.6f, 0.30f + 0.22f * amount), 2.5f + 2.f * any(), 26.f + 20.f * any(),
+                osg::Vec4f(colour * 0.9f, 0.42f + 0.25f * amount), 2.5f + 2.f * any(), 26.f + 20.f * any(),
                 0.22f + 0.25f * any());
             mist.mDrag = 3.f;
         }
@@ -320,11 +320,11 @@ namespace MWRender
     void Impacts::sparks(const osg::Vec3f& position, const osg::Vec3f& away, float amount)
     {
         const osg::Vec3f back = unit(away, osg::Vec3f(0, 0, 1));
-        const int count = 16 + static_cast<int>(34.f * amount);
+        const int count = 22 + static_cast<int>(48.f * amount);
         for (int i = 0; i < count; ++i)
         {
             Particle& spark = add(Spark, position, about(back + osg::Vec3f(0, 0, 0.3f), 0.95f) * (90.f + 420.f * any() * any()),
-                osg::Vec4f(1.f, 0.66f, 0.28f, 1.f), 0.16f + 0.16f * any(), 0.f, 0.18f + 0.5f * any() * any());
+                osg::Vec4f(1.f, 0.66f, 0.28f, 1.f), 0.22f + 0.22f * any(), 0.f, 0.2f + 0.55f * any() * any());
             spark.mFall = 0.85f;
             spark.mDrag = 1.6f;
         }
@@ -339,13 +339,13 @@ namespace MWRender
         for (int i = 0; i < 5 + static_cast<int>(5.f * amount); ++i)
         {
             Particle& dust = add(Puff, position + out * 1.5f + anywhere() * 2.f, about(out, 0.8f) * (12.f + 46.f * any()),
-                osg::Vec4f(colour, 0.26f), 2.5f + 2.f * any(), 15.f + 9.f * any(), 0.6f + 0.7f * any());
+                osg::Vec4f(colour, 0.42f), 3.f + 2.5f * any(), 18.f + 9.f * any(), 0.6f + 0.7f * any());
             dust.mDrag = 3.f;
         }
         for (int i = 0; i < 6 + static_cast<int>(12.f * amount); ++i)
         {
             Particle& chip = add(Shard, position + out, about(out, 0.85f) * (60.f + 170.f * any()),
-                osg::Vec4f(colour * (0.6f + 0.5f * any()), 1.f), 0.25f + 0.65f * any() * any(), 0.f, 0.5f + 0.5f * any());
+                osg::Vec4f(colour * (0.6f + 0.5f * any()), 1.f), 0.3f + 0.9f * any() * any(), 0.f, 0.5f + 0.5f * any());
             chip.mFall = 1.f;
             chip.mDrag = 0.5f;
         }
@@ -382,7 +382,7 @@ namespace MWRender
         const float length = whole.length();
         if (length < 1.f)
             return;
-        const int pieces = std::clamp(static_cast<int>(length / 9.f), 4, 16);
+        const int pieces = std::clamp(static_cast<int>(length / 6.f), 5, 18);
         osg::Vec3f last = from;
         for (int i = 1; i <= pieces; ++i)
         {
@@ -444,7 +444,7 @@ namespace MWRender
             case Element::Fire:
             {
                 Particle& flame = add(Flame, position, speed + osg::Vec3f(around() * 14.f, around() * 14.f, 38.f + 40.f * any()),
-                    osg::Vec4f(1, 1, 1, 0.9f), (3.2f + 2.6f * any()) * big, 9.f * big, 0.32f + 0.3f * any());
+                    osg::Vec4f(1, 1, 1, 0.9f), (4.6f + 3.2f * any()) * big, 11.f * big, 0.34f + 0.34f * any());
                 flame.mDrag = 1.8f;
                 if (any() < 0.30f)
                 {
@@ -465,12 +465,12 @@ namespace MWRender
             case Element::Frost:
             {
                 Particle& mist = add(Puff, position, speed * 0.6f + anywhere() * 14.f - osg::Vec3f(0, 0, 14.f),
-                    osg::Vec4f(0.80f, 0.92f, 1.06f, 0.20f), (3.f + 2.5f * any()) * big, 13.f * big, 0.7f + 0.5f * any());
+                    osg::Vec4f(1.10f, 1.32f, 1.55f, 0.34f), (3.6f + 3.f * any()) * big, 15.f * big, 0.6f + 0.5f * any());
                 mist.mDrag = 1.6f;
                 if (any() < 0.55f)
                 {
                     Particle& crystal = add(any() < 0.5f ? Shard : Glow, position, speed * 0.5f + anywhere() * 46.f,
-                        osg::Vec4f(0.72f, 0.88f, 1.1f, 1.f), 0.25f + 0.4f * any(), 0.f, 0.4f + 0.5f * any());
+                        osg::Vec4f(1.05f, 1.3f, 1.6f, 1.f), 0.35f + 0.6f * any(), 0.f, 0.4f + 0.5f * any());
                     crystal.mFall = 0.35f;
                     crystal.mDrag = 1.f;
                 }
@@ -479,23 +479,23 @@ namespace MWRender
             case Element::Shock:
             {
                 Particle& spark = add(Spark, position, speed * 0.4f + anywhere() * (70.f + 160.f * any()),
-                    osg::Vec4f(0.62f, 0.72f, 1.f, 1.f), 0.13f + 0.12f * any(), 0.f, 0.12f + 0.22f * any());
+                    osg::Vec4f(0.62f, 0.72f, 1.f, 1.f), 0.2f + 0.2f * any(), 0.f, 0.12f + 0.22f * any());
                 spark.mDrag = 3.f;
                 if (any() < 0.4f)
-                    add(Glow, position, speed * 0.7f, osg::Vec4f(0.35f, 0.42f, 1.f, 0.5f), (4.f + 5.f * any()) * big, -10.f,
+                    add(Glow, position, speed * 0.7f, osg::Vec4f(0.35f, 0.42f, 1.f, 0.8f), (4.f + 5.f * any()) * big, -10.f,
                         0.12f);
                 break;
             }
             case Element::Poison:
             {
                 Particle& fume = add(Puff, position, speed * 0.5f + anywhere() * 16.f + osg::Vec3f(0, 0, 8.f),
-                    osg::Vec4f(0.30f, 0.52f, 0.12f, 0.24f), (3.2f + 2.4f * any()) * big, 12.f * big, 0.8f + 0.6f * any());
+                    osg::Vec4f(0.44f, 0.84f, 0.17f, 0.34f), (3.6f + 2.8f * any()) * big, 14.f * big, 0.8f + 0.6f * any());
                 fume.mDrag = 1.6f;
                 fume.mSwirl = 1.5f * around();
                 if (any() < 0.4f)
                 {
                     Particle& drop = add(Drop, position, speed * 0.4f + anywhere() * 60.f + osg::Vec3f(0, 0, 40.f),
-                        osg::Vec4f(0.22f, 0.50f, 0.06f, 0.9f), 0.3f + 0.4f * any(), 0.f, 0.6f);
+                        osg::Vec4f(0.34f, 0.70f, 0.09f, 0.95f), 0.4f + 0.5f * any(), 0.f, 0.6f);
                     drop.mFall = 1.f;
                 }
                 break;
@@ -504,13 +504,13 @@ namespace MWRender
             {
                 const osg::Vec3f bright = shine(element, colour);
                 Particle& mote = add(Glow, position, speed * 0.5f + anywhere() * 24.f + osg::Vec3f(0, 0, 14.f),
-                    osg::Vec4f(bright, 1.f), 0.5f + 1.1f * any() * any(), -0.3f, 0.5f + 0.7f * any());
+                    osg::Vec4f(bright, 1.f), 0.6f + 1.6f * any() * any(), -0.4f, 0.5f + 0.7f * any());
                 mote.mDrag = 1.5f;
                 mote.mSwirl = 5.f;
                 if (any() < 0.45f)
                 {
-                    Particle& veil = add(Glow, position, speed * 0.6f + anywhere() * 8.f, osg::Vec4f(bright * 0.30f, 1.f),
-                        (5.f + 5.f * any()) * big, 4.f, 0.3f + 0.2f * any());
+                    Particle& veil = add(Glow, position, speed * 0.6f + anywhere() * 8.f, osg::Vec4f(bright * 0.34f, 1.f),
+                        (5.f + 5.f * any()) * big, 5.f, 0.3f + 0.2f * any());
                     veil.mDrag = 2.f;
                 }
                 break;
@@ -550,80 +550,113 @@ namespace MWRender
         {
             case Element::Fire:
             {
-                for (int i = 0; i < 34 + static_cast<int>(16.f * size); ++i)
+                for (int i = 0; i < 26 + static_cast<int>(14.f * size); ++i)
                 {
                     const osg::Vec3f way = anywhere();
-                    Particle& flame = add(Flame, position + way * (big * 0.18f * any()),
-                        osg::Vec3f(way.x(), way.y(), std::abs(way.z()) * 0.9f + 0.1f) * (big * (1.1f + 1.7f * any())),
-                        osg::Vec4f(1, 1, 1, 0.95f), (6.f + 6.f * any()) * size, 30.f * size, 0.35f + 0.4f * any());
-                    flame.mDrag = 4.2f;
+                    Particle& flame = add(Flame, position + way * (big * 0.16f * any()),
+                        osg::Vec3f(way.x(), way.y(), std::abs(way.z()) * 0.9f + 0.1f) * (big * (1.4f + 3.6f * any())),
+                        osg::Vec4f(1, 1, 1, 0.9f), (10.f + 9.f * any()) * size, 46.f * size, 0.30f + 0.55f * any());
+                    flame.mDrag = 4.6f;
                 }
-                for (int i = 0; i < 46 + static_cast<int>(20.f * size); ++i)
+                for (int i = 0; i < 60 + static_cast<int>(26.f * size); ++i)
                 {
-                    Particle& ember = add(Spark, position, about(osg::Vec3f(0, 0, 0.6f), 1.2f) * (120.f + 420.f * any()),
-                        osg::Vec4f(1.f, 0.58f, 0.2f, 1.f), 0.18f + 0.2f * any(), 0.f, 0.5f + 0.9f * any());
+                    Particle& ember = add(Spark, position, about(osg::Vec3f(0, 0, 0.6f), 1.2f) * (160.f + 520.f * any()),
+                        osg::Vec4f(1.f, 0.58f, 0.2f, 1.f), 0.28f + 0.34f * any(), 0.f, 0.5f + any());
                     ember.mFall = 0.45f;
                     ember.mDrag = 1.7f;
                 }
-                for (int i = 0; i < 12; ++i)
+                for (int i = 0; i < 14; ++i)
                 {
-                    Particle& smoke = add(Puff, position + anywhere() * (big * 0.3f), anywhere() * 26.f + osg::Vec3f(0, 0, 62.f),
-                        osg::Vec4f(0.09f, 0.085f, 0.08f, 0.30f), 11.f * size, 24.f * size, 1.3f + 1.1f * any());
+                    Particle& smoke = add(Puff, position + anywhere() * (big * 0.45f), anywhere() * 40.f + osg::Vec3f(0, 0, 70.f),
+                        osg::Vec4f(0.09f, 0.085f, 0.08f, 0.42f), 13.f * size, 26.f * size, 1.4f + 1.3f * any());
                     smoke.mDrag = 1.1f;
                 }
-                ground(Scorch, 0.62f, osg::Vec3f(1, 1, 1), 260.f, 0.92f);
+                ground(Scorch, 0.75f, osg::Vec3f(1, 1, 1), 260.f, 0.92f);
                 break;
             }
             case Element::Frost:
             {
-                for (int i = 0; i < 24 + static_cast<int>(10.f * size); ++i)
+                for (int i = 0; i < 30 + static_cast<int>(12.f * size); ++i)
                 {
-                    Particle& mist = add(Puff, position + anywhere() * (big * 0.2f), anywhere() * (big * (0.7f + 1.2f * any())),
-                        osg::Vec4f(0.82f, 0.93f, 1.06f, 0.30f), 6.f * size, 24.f * size, 0.8f + 0.8f * any());
-                    mist.mDrag = 3.2f;
+                    Particle& mist = add(Puff, position + anywhere() * (big * 0.25f), anywhere() * (big * (1.4f + 2.8f * any())),
+                        osg::Vec4f(1.15f, 1.38f, 1.62f, 0.42f), 11.f * size, 30.f * size, 0.8f + 0.9f * any());
+                    mist.mDrag = 3.4f;
                 }
-                for (int i = 0; i < 40; ++i)
+                for (int i = 0; i < 70; ++i)
                 {
-                    Particle& ice = add(any() < 0.7f ? Shard : Glow, position,
-                        about(osg::Vec3f(0, 0, 0.5f), 1.2f) * (80.f + 300.f * any()), osg::Vec4f(0.74f, 0.90f, 1.12f, 1.f),
-                        0.35f + 0.9f * any() * any(), 0.f, 0.6f + 0.6f * any());
+                    Particle& ice = add(any() < 0.65f ? Shard : Glow, position,
+                        about(osg::Vec3f(0, 0, 0.5f), 1.2f) * (110.f + 360.f * any()), osg::Vec4f(1.05f, 1.3f, 1.6f, 1.f),
+                        0.5f + 1.5f * any() * any(), 0.f, 0.6f + 0.7f * any());
                     ice.mFall = 0.9f;
                     ice.mDrag = 0.8f;
                 }
-                ground(Frost, 0.80f, osg::Vec3f(0.86f, 1.f, 1.f), 70.f, 0.95f);
+                ground(Frost, 0.85f, osg::Vec3f(0.86f, 1.f, 1.f), 70.f, 0.95f);
                 break;
             }
             case Element::Shock:
             {
-                for (int i = 0; i < 9; ++i)
+                // Strikes again and again within a moment
+                for (int wave = 0; wave < 4; ++wave)
                 {
-                    osg::Vec3f end = position + anywhere() * (big * (0.8f + 0.6f * any()));
-                    Surface found;
-                    if (mFind(position + osg::Vec3f(0, 0, 4), end, found))
-                        end = found.mPosition;
-                    lightning(position, end, 0.9f * size, 0.13f, osg::Vec3f(0.62f, 0.72f, 1.f), 1);
+                    const float later = wave * 0.09f;
+                    const std::size_t first = mParticles.size();
+                    for (int i = 0; i < (wave == 0 ? 7 : 4); ++i)
+                    {
+                        osg::Vec3f end = position + anywhere() * (big * (0.8f + 0.6f * any()));
+                        Surface found;
+                        if (mFind(position + osg::Vec3f(0, 0, 4), end, found))
+                            end = found.mPosition;
+                        lightning(position + anywhere() * (wave * 4.f), end, 1.25f * size, 0.12f,
+                            osg::Vec3f(0.62f, 0.72f, 1.f), 1);
+                    }
+                    if (wave > 0)
+                        add(Glow, position, osg::Vec3f(), osg::Vec4f(0.4f, 0.48f, 1.f, 0.8f), big * 0.4f, 0.f, 0.08f);
+                    for (std::size_t i = first; i < mParticles.size(); ++i)
+                        mParticles[i].mAge = -later;
                 }
-                for (int i = 0; i < 46; ++i)
-                    emit(element, colour, position + anywhere() * 4.f, anywhere() * 220.f, 1.f);
+                for (int i = 0; i < 70; ++i)
+                    emit(element, colour, position + anywhere() * 4.f, anywhere() * 520.f, 1.6f);
                 ground(Scorch, 0.32f, osg::Vec3f(1, 1, 1), 160.f, 0.75f);
                 break;
             }
             case Element::Poison:
             {
-                for (int i = 0; i < 40; ++i)
-                    emit(element, colour, position + anywhere() * (big * 0.3f), anywhere() * (big * 1.6f), 1.8f * size);
-                ground(Acid, 0.62f, osg::Vec3f(0.62f, 0.80f, 0.34f), 110.f, 0.8f);
+                for (int i = 0; i < 34; ++i)
+                {
+                    Particle& fume = add(Puff, position + anywhere() * (big * 0.25f),
+                        anywhere() * (big * (1.f + 2.4f * any())) + osg::Vec3f(0, 0, 14), osg::Vec4f(0.42f, 0.80f, 0.16f, 0.50f),
+                        10.f * size, 26.f * size, 1.f + 1.1f * any());
+                    fume.mDrag = 3.2f;
+                    fume.mSwirl = 1.2f * around();
+                }
+                for (int i = 0; i < 34; ++i)
+                {
+                    Particle& drop = add(Drop, position, about(osg::Vec3f(0, 0, 0.8f), 1.1f) * (90.f + 230.f * any()),
+                        osg::Vec4f(0.30f, 0.62f, 0.08f, 0.95f), 0.4f + 0.9f * any() * any(), 0.f, 0.8f);
+                    drop.mFall = 1.f;
+                    drop.mDrag = 0.5f;
+                }
+                ground(Acid, 0.70f, osg::Vec3f(0.62f, 0.80f, 0.34f), 110.f, 0.8f);
                 break;
             }
             case Element::Arcane:
             {
-                for (int i = 0; i < 70; ++i)
+                for (int i = 0; i < 90; ++i)
                 {
                     const osg::Vec3f way = anywhere();
-                    Particle& mote = add(Glow, position + way * 4.f, way * (big * (0.9f + 1.6f * any())),
-                        osg::Vec4f(bright, 1.f), 0.6f + 1.2f * any() * any(), -0.3f, 0.5f + 0.7f * any());
-                    mote.mDrag = 3.f;
+                    Particle& mote = add(Glow, position + way * 4.f, way * (big * (1.2f + 3.2f * any())),
+                        osg::Vec4f(bright, 1.f), 0.9f + 2.6f * any() * any(), -0.8f, 0.6f + 0.9f * any());
+                    mote.mDrag = 3.2f;
+                    mote.mFall = -0.02f;
                     mote.mSwirl = 4.f;
+                }
+                for (int i = 0; i < 22; ++i)
+                {
+                    const osg::Vec3f way = anywhere();
+                    Particle& veil = add(Glow, position + way * (big * 0.2f), way * (big * (0.8f + 1.6f * any())),
+                        osg::Vec4f(bright * 0.35f, 1.f), 9.f * size, 14.f * size, 0.35f + 0.35f * any());
+                    veil.mDrag = 3.f;
+                    veil.mSwirl = 3.f;
                 }
                 break;
             }
@@ -698,19 +731,31 @@ namespace MWRender
                     + osg::Vec3f(inside.x() * stream.mHalf.x(), inside.y() * stream.mHalf.y(), inside.z() * stream.mHalf.z());
                 emit(stream.mElement, stream.mColour, place, speed * 0.12f, stream.mStrength);
             }
+            // Small things have a bright heart. It is there for one picture and then made again.
+            const float thin = std::min({ stream.mHalf.x(), stream.mHalf.y(), stream.mHalf.z() });
+            if (std::max({ stream.mHalf.x(), stream.mHalf.y(), stream.mHalf.z() }) < 8.f)
+            {
+                const bool fire = stream.mElement == Element::Fire;
+                const float fades = std::clamp((stream.mLife - stream.mAge) * 4.f, 0.f, 1.f);
+                add(Glow, middle, osg::Vec3f(),
+                    osg::Vec4f(shine(stream.mElement, stream.mColour) * (fire ? 0.8f : 1.45f) * fades, 1.f),
+                    (thin * (fire ? 1.1f : 1.7f) + 2.f) * (0.9f + 0.2f * any()), 0.f, duration * 1.6f);
+            }
             if (stream.mElement == Element::Shock)
             {
                 stream.mArcs += duration;
-                if (stream.mArcs > 0.05f)
+                if (stream.mArcs > 0.04f)
                 {
                     stream.mArcs = 0.f;
-                    const auto edge = [&] {
-                        const osg::Vec3f way = anywhere();
+                    const auto edge = [&](float wide) {
+                        const osg::Vec3f way = anywhere() * wide;
                         return middle
                             + osg::Vec3f(way.x() * (stream.mHalf.x() + 5.f), way.y() * (stream.mHalf.y() + 5.f),
                                 way.z() * (stream.mHalf.z() + 5.f));
                     };
-                    lightning(edge(), edge(), 0.45f + 0.3f * stream.mStrength, 0.06f, osg::Vec3f(0.60f, 0.70f, 1.f), 1);
+                    for (int i = 0; i < 2; ++i)
+                        lightning(edge(1.f), edge(1.5f), 0.6f + 0.35f * stream.mStrength, 0.07f,
+                            osg::Vec3f(0.60f, 0.70f, 1.f), 1);
                 }
             }
             stream.mLast = middle;
@@ -738,7 +783,7 @@ namespace MWRender
         for (Particle& particle : mParticles)
         {
             particle.mAge += duration;
-            if (particle.mKind == Arc)
+            if (particle.mAge < 0.f || particle.mKind == Arc)
                 continue;
             particle.mSpeed.z() -= sGravity * particle.mFall * duration;
             particle.mSpeed *= std::exp(-particle.mDrag * duration);
@@ -784,7 +829,8 @@ namespace MWRender
         std::vector<std::pair<float, const Particle*>> order;
         order.reserve(mParticles.size());
         for (const Particle& particle : mParticles)
-            order.emplace_back((particle.mPosition - viewer).length2(), &particle);
+            if (particle.mAge >= 0.f)
+                order.emplace_back((particle.mPosition - viewer).length2(), &particle);
         std::sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
 
         auto& places = static_cast<osg::Vec3Array&>(*geometry.getVertexArray());

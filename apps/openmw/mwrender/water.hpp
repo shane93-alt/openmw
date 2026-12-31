@@ -119,7 +119,7 @@ namespace MWRender
 
         /// @param wind from 0 to 1
         void setWind(float wind);
-        void setGroundHeight(std::function<float(const osg::Vec3f&)> height) { mGroundHeight = std::move(height); }
+        void setGroundHeight(std::function<float(const osg::Vec3f&)> height);
         float getWaveHeight() const { return mInterior ? 0.f : mWaveHeight; }
 
         /// adds an emitter, position will be tracked automatically using its scene node

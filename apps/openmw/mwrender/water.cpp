@@ -4,6 +4,10 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <functional>
+#include <limits>
+#include <map>
+#include <memory>
 #include <sstream>
 
 #include <osg/ClipNode>
@@ -278,6 +282,174 @@ namespace MWRender
         }
     };
 
+    /// Finds out where in the picture there can be any water, from the shape of the land. What would only be seen in
+    /// other parts of the picture need not be drawn into the reflection.
+    class WaterOutline
+    {
+    public:
+        struct Area
+        {
+            float mLeft = -1.f;
+            float mRight = 1.f;
+            float mBottom = -1.f;
+            float mTop = 1.f;
+        };
+
+        std::function<float(const osg::Vec3f&)> mGroundHeight;
+
+        /// @return false when it can't tell
+        bool find(const osg::Matrixd& view, const osg::Matrixd& projection, float level, Area& area)
+        {
+            if (!mGroundHeight)
+                return false;
+            const osg::Matrixd back = osg::Matrixd::inverse(view);
+            const osg::Matrixd unproject = osg::Matrixd::inverse(projection);
+            const osg::Vec3d eye = back.getTrans();
+            if (eye.z() < level + 90.0)
+                return false;
+
+            learn(eye);
+
+            ++mFrame;
+            // A different place within every field each time, so that nothing slips through for long
+            const double shiftX = std::fmod(mFrame * 0.7548776662, 1.0);
+            const double shiftY = std::fmod(mFrame * 0.5698402910, 1.0);
+            int left = sWide, right = -1, bottom = sHigh, top = -1;
+            for (int j = 0; j < sHigh; ++j)
+            {
+                for (int i = 0; i < sWide; ++i)
+                {
+                    const osg::Vec3d screen(
+                        (i + shiftX) / sWide * 2.0 - 1.0, (j + shiftY) / sHigh * 2.0 - 1.0, 0.5);
+                    osg::Vec3d to = osg::Matrixd::transform3x3(screen * unproject, back);
+                    unsigned& last = mLast[j * sWide + i];
+                    if (seesWater(eye, to, level))
+                        last = mFrame;
+                    if (last == 0 || mFrame - last > 14)
+                        continue;
+                    left = std::min(left, i);
+                    right = std::max(right, i);
+                    bottom = std::min(bottom, j);
+                    top = std::max(top, j);
+                }
+            }
+            if (right < 0)
+                return false;
+            // Ripples take their reflection from a little further away
+            constexpr float margin = 0.17f;
+            area.mLeft = left * 2.f / sWide - 1.f - margin;
+            area.mRight = (right + 1) * 2.f / sWide - 1.f + margin;
+            area.mBottom = bottom * 2.f / sHigh - 1.f - margin;
+            area.mTop = (top + 1) * 2.f / sHigh - 1.f + margin;
+            return true;
+        }
+
+    private:
+        static constexpr int sWide = 40;
+        static constexpr int sHigh = 24;
+        static constexpr int sFields = 32;
+        static constexpr float sField = 8192.f / sFields;
+        static constexpr int sReach = 8;
+
+        /// The lowest ground in every small field of a cell
+        using Lowest = std::array<float, sFields * sFields>;
+        std::map<std::pair<int, int>, std::unique_ptr<Lowest>> mCells;
+        std::array<const Lowest*, (2 * sReach + 1) * (2 * sReach + 1)> mAround{};
+        int mMiddleX = std::numeric_limits<int>::max();
+        int mMiddleY = 0;
+        std::array<unsigned, sWide * sHigh> mLast{};
+        unsigned mFrame = 0;
+
+        void learn(const osg::Vec3d& eye)
+        {
+            const int x = static_cast<int>(std::floor(eye.x() / 8192.0));
+            const int y = static_cast<int>(std::floor(eye.y() / 8192.0));
+            const bool moved = x != mMiddleX || y != mMiddleY;
+            mMiddleX = x;
+            mMiddleY = y;
+            if (moved)
+            {
+                if (mCells.size() > 900)
+                    mCells.clear();
+                for (int j = -sReach; j <= sReach; ++j)
+                    for (int i = -sReach; i <= sReach; ++i)
+                    {
+                        const auto found = mCells.find({ x + i, y + j });
+                        mAround[(j + sReach) * (2 * sReach + 1) + i + sReach]
+                            = found == mCells.end() ? nullptr : found->second.get();
+                    }
+            }
+            // One new cell at a time, the nearest first
+            for (int ring = 0; ring <= sReach; ++ring)
+                for (int j = -ring; j <= ring; ++j)
+                    for (int i = -ring; i <= ring; ++i)
+                    {
+                        const Lowest*& cell = mAround[(j + sReach) * (2 * sReach + 1) + i + sReach];
+                        if (std::max(std::abs(i), std::abs(j)) != ring || cell != nullptr)
+                            continue;
+                        cell = measure(x + i, y + j);
+                        return;
+                    }
+        }
+
+        const Lowest* measure(int cellX, int cellY)
+        {
+            std::array<float, (sFields + 1) * (sFields + 1)> corners;
+            for (int j = 0; j <= sFields; ++j)
+                for (int i = 0; i <= sFields; ++i)
+                {
+                    // Not quite to the edge, which belongs to the next cell
+                    const float x = cellX * 8192.f + std::min(i * sField, 8191.f);
+                    const float y = cellY * 8192.f + std::min(j * sField, 8191.f);
+                    corners[j * (sFields + 1) + i] = mGroundHeight(osg::Vec3f(x, y, 0.f));
+                }
+            auto cell = std::make_unique<Lowest>();
+            for (int j = 0; j < sFields; ++j)
+                for (int i = 0; i < sFields; ++i)
+                {
+                    const float* const corner = &corners[j * (sFields + 1) + i];
+                    (*cell)[j * sFields + i]
+                        = std::min({ corner[0], corner[1], corner[sFields + 1], corner[sFields + 2] });
+                }
+            return (mCells[{ cellX, cellY }] = std::move(cell)).get();
+        }
+
+        /// Far below everything where nothing is known yet
+        float lowest(double x, double y) const
+        {
+            const int fieldX = static_cast<int>(std::floor(x / sField)) - (mMiddleX - sReach) * sFields;
+            const int fieldY = static_cast<int>(std::floor(y / sField)) - (mMiddleY - sReach) * sFields;
+            constexpr int all = (2 * sReach + 1) * sFields;
+            if (fieldX < 0 || fieldY < 0 || fieldX >= all || fieldY >= all)
+                return -100000.f;
+            const Lowest* const cell = mAround[fieldY / sFields * (2 * sReach + 1) + fieldX / sFields];
+            return cell == nullptr ? -100000.f : (*cell)[fieldY % sFields * sFields + fieldX % sFields];
+        }
+
+        bool seesWater(const osg::Vec3d& eye, const osg::Vec3d& to, float level) const
+        {
+            if (to.z() >= -1e-6)
+                return false;
+            const double reach = (level - eye.z()) / to.z();
+            const osg::Vec3d end = eye + to * reach;
+            const double distance = std::hypot(end.x() - eye.x(), end.y() - eye.y());
+            if (distance > 70000.0)
+                // Out at sea, or behind the horizon
+                return true;
+            // Waves reach a little above the shore
+            if (lowest(end.x(), end.y()) > level + 60.f)
+                return false;
+            const int steps = static_cast<int>(distance / 300.0);
+            for (int i = 1; i < steps; ++i)
+            {
+                const osg::Vec3d at = eye + to * (reach * i / steps);
+                if (at.z() < lowest(at.x(), at.y()) - 20.f)
+                    return false;
+            }
+            return true;
+        }
+    };
+
     class Reflection : public SceneUtil::RTTNode
     {
     public:
@@ -296,6 +468,7 @@ namespace MWRender
             camera->setName("ReflectionCamera");
             // Ripples hide the difference between the full and the lighter versions of the models.
             camera->setLODScale(3.f);
+            camera->addCullCallback(new OnlyWhereWaterIs(this));
             camera->addCullCallback(new InheritViewPointCallback);
 
             // Inform the shader that we're in a reflection
@@ -321,6 +494,11 @@ namespace MWRender
 
         void setVisibility(osg::ref_ptr<WaterVisibility> visibility) { mVisibility = std::move(visibility); }
 
+        void setGroundHeight(std::function<float(const osg::Vec3f&)> height)
+        {
+            mOutline.mGroundHeight = std::move(height);
+        }
+
         bool keepPrevious(unsigned frameNumber) const override
         {
             if (mVisibility == nullptr || Stereo::getStereo())
@@ -337,6 +515,7 @@ namespace MWRender
 
         void setWaterLevel(float waterLevel)
         {
+            mLevel = waterLevel;
             mViewMatrix = osg::Matrix::scale(1, 1, -1) * osg::Matrix::translate(0, 0, 2 * waterLevel);
             mClipCullNode->setPlane(osg::Plane(osg::Vec3d(0, 0, 1), osg::Vec3d(0, 0, waterLevel)));
         }
@@ -358,6 +537,54 @@ namespace MWRender
         }
 
     private:
+        class OnlyWhereWaterIs
+            : public SceneUtil::NodeCallback<OnlyWhereWaterIs, osg::Node*, osgUtil::CullVisitor*>
+        {
+        public:
+            explicit OnlyWhereWaterIs(Reflection* reflection)
+                : mReflection(reflection)
+            {
+            }
+
+            void operator()(osg::Node* node, osgUtil::CullVisitor* cv)
+            {
+                mReflection->narrow(*cv);
+                traverse(node, cv);
+            }
+
+        private:
+            Reflection* mReflection;
+        };
+
+        void narrow(osgUtil::CullVisitor& cv)
+        {
+            if (mInterior || Stereo::getStereo())
+                return;
+            // The mirror undoes itself
+            const osg::Matrixd& mirrored = *cv.getModelViewMatrix();
+            const osg::Matrixd& projection = *cv.getProjectionMatrix();
+            WaterOutline::Area area;
+            if (!mOutline.find(osg::Matrixd::inverse(mViewMatrix) * mirrored, projection, mLevel, area))
+                return;
+            const auto edge = [&](int axis, double sign, double at) {
+                osg::Vec4d plane;
+                for (int i = 0; i < 4; ++i)
+                    plane[i] = sign * (projection(i, axis) - at * projection(i, 3));
+                return osg::Plane(plane);
+            };
+            for (osg::Plane plane : { edge(0, 1.0, area.mLeft), edge(0, -1.0, area.mRight), edge(1, 1.0, area.mBottom),
+                     edge(1, -1.0, area.mTop) })
+            {
+                plane.makeUnitLength();
+                cv.getProjectionCullingStack().back().getFrustum().add(plane);
+                plane.transformProvidingInverse(mirrored);
+                cv.getCurrentCullingSet().getFrustum().add(plane);
+            }
+        }
+
+        WaterOutline mOutline;
+        float mLevel = 0.f;
+
         unsigned int calcNodeMask()
         {
             int reflectionDetail = Settings::water().mReflectionDetail;
@@ -581,6 +808,7 @@ namespace MWRender
             const unsigned int rttSize = Settings::water().mRttSize;
 
             mReflection = new Reflection(rttSize, mInterior);
+            mReflection->setGroundHeight(mGroundHeight);
             mReflection->setWaterLevel(mTop);
             mReflection->setScene(mSceneRoot);
             mReflection->setVisibility(mVisibility);
@@ -839,6 +1067,13 @@ namespace MWRender
     {
         if (mRainSettingsUpdater)
             mRainSettingsUpdater->setRainIntensity(rainIntensity);
+    }
+
+    void Water::setGroundHeight(std::function<float(const osg::Vec3f&)> height)
+    {
+        mGroundHeight = std::move(height);
+        if (mReflection)
+            mReflection->setGroundHeight(mGroundHeight);
     }
 
     void Water::setWind(float wind)

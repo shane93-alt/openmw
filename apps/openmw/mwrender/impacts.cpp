@@ -687,9 +687,9 @@ namespace MWRender
             if (stream.mFlash >= 0)
                 mFlashes[stream.mFlash].mPlace->setPosition(middle);
             // Far away nobody can see that there is less of it
-            const float far = (middle - viewer).length();
+            const float away = (middle - viewer).length();
             const float often = (stream.mElement == Element::Shock ? 60.f : 85.f) * stream.mStrength
-                * std::clamp(1.6f - far / 2600.f, 0.15f, 1.f);
+                * std::clamp(1.6f - away / 2600.f, 0.15f, 1.f);
             stream.mDue += often * duration;
             for (; stream.mDue >= 1.f; stream.mDue -= 1.f)
             {
@@ -810,8 +810,11 @@ namespace MWRender
                 stretch = particle->mSpeed * 0.011f;
             const float age = particle->mAge / particle->mLife;
             const unsigned int first = static_cast<unsigned int>(places.size());
-            for (const auto& [x, y] : { std::pair{ -1.f, -1.f }, { 1.f, -1.f }, { 1.f, 1.f }, { -1.f, 1.f } })
+            static constexpr float corners[4][2] = { { -1.f, -1.f }, { 1.f, -1.f }, { 1.f, 1.f }, { -1.f, 1.f } };
+            for (const auto& corner : corners)
             {
+                const float x = corner[0];
+                const float y = corner[1];
                 places.push_back(place);
                 colours.push_back(particle->mColour);
                 more[0]->push_back(osg::Vec4f(x, y, particle->mSize, static_cast<float>(particle->mKind)));

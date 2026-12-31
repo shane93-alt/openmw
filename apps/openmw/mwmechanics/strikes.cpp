@@ -500,9 +500,9 @@ namespace MWMechanics::Strikes
         const Element element = getElement(effect);
         impacts->burst(element, getColour(effect), position, std::max(radius, 42.f));
         const float away = (position - getPlayer().getRefData().getPosition().asVec3()).length();
-        const float near = std::clamp(1.f - away / (300.f + radius * 2.5f), 0.f, 1.f);
-        if (near > 0.f && element != Element::Arcane && radius > 60.f)
-            kick(getPlayer(), 0.03f * near, 0.f, 0.03f * near * (roll() < 0.5f ? 1.f : -1.f));
+        const float close = std::clamp(1.f - away / (300.f + radius * 2.5f), 0.f, 1.f);
+        if (close > 0.f && element != Element::Arcane && radius > 60.f)
+            kick(getPlayer(), 0.03f * close, 0.f, 0.03f * close * (roll() < 0.5f ? 1.f : -1.f));
         return element != Element::Arcane;
     }
 

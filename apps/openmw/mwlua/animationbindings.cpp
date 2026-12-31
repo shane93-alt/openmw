@@ -10,6 +10,8 @@
 
 #include "../mwmechanics/character.hpp"
 
+#include "../mwrender/renderingmanager.hpp"
+
 #include "context.hpp"
 #include "luamanagerimp.hpp"
 

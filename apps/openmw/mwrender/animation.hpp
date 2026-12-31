@@ -17,6 +17,8 @@
 #include <components/sceneutil/util.hpp>
 #include <components/vfs/pathutil.hpp>
 
+#include <osg/Vec2f>
+
 #include <map>
 #include <optional>
 #include <span>
@@ -323,6 +325,10 @@ namespace MWRender
 
         /// Actors in the world, not their arms alone and not their pictures in menus
         virtual bool wantsBodyMotion() const;
+
+        /// Small movements of the head on top of where it is told to look: pitch and yaw
+        virtual osg::Vec2f getHeadLife() const { return osg::Vec2f(); }
+
         void updateBodyMotion(float duration);
         void updateBodyFall(float duration);
 

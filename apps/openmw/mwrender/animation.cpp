@@ -1444,12 +1444,14 @@ namespace MWRender
         }
         if (mHeadController)
         {
-            float yaw = mHeadYawRadians - yawOffset;
-            bool enable = (std::abs(mHeadPitchRadians) > epsilon || std::abs(yaw) > epsilon);
+            const osg::Vec2f life = getHeadLife();
+            const float yaw = mHeadYawRadians + life.y() - yawOffset;
+            const float pitch = mHeadPitchRadians + life.x();
+            const bool enable = std::abs(pitch) > epsilon || std::abs(yaw) > epsilon;
             mHeadController->setEnabled(enable);
             if (enable)
                 mHeadController->setRotate(
-                    osg::Quat(mHeadPitchRadians, osg::Vec3f(1, 0, 0)) * osg::Quat(yaw, osg::Vec3f(0, 0, 1)));
+                    osg::Quat(pitch, osg::Vec3f(1, 0, 0)) * osg::Quat(yaw, osg::Vec3f(0, 0, 1)));
         }
 
         if (mBodyMotion != nullptr)

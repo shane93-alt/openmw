@@ -41,6 +41,7 @@
 #include "../mwbase/world.hpp"
 
 #include "actorutil.hpp"
+#include "livingface.hpp"
 #include "postprocessor.hpp"
 #include "renderbin.hpp"
 #include "renderingmanager.hpp"
@@ -109,6 +110,8 @@ namespace MWRender
 
         float mValue;
 
+        float mMouth = -1.f;
+
     private:
         void resetBlinkTimer();
 
@@ -120,6 +123,15 @@ namespace MWRender
         void update(float dt);
 
         void setEnabled(bool enabled);
+
+        /// Moves the mouth by this instead of by the voice alone
+        void setMouth(float open) { mMouth = open; }
+
+        void blink()
+        {
+            if (mBlinkTimer < 0.f)
+                mBlinkTimer = 0.f;
+        }
 
         void setTalkStart(float value);
         void setTalkStop(float value);
@@ -186,11 +198,10 @@ namespace MWRender
         else
         {
             // FIXME: would be nice to hold on to the SoundPtr so we don't have to retrieve it every frame
-            mValue = mTalkStart
-                + (mTalkStop - mTalkStart)
-                    * std::min(1.f,
-                        MWBase::Environment::get().getSoundManager()->getSaySoundLoudness(mReference)
-                            * 2); // Rescale a bit (most voices are not very loud)
+            const float loudness = mMouth >= 0.f
+                ? mMouth
+                : std::min(1.f, MWBase::Environment::get().getSoundManager()->getSaySoundLoudness(mReference) * 2);
+            mValue = mTalkStart + (mTalkStop - mTalkStart) * loudness;
         }
     }
 
@@ -281,6 +292,8 @@ namespace MWRender
 
         mHeadAnimationTime = std::make_shared<HeadAnimationTime>(mPtr);
         mWeaponAnimationTime = std::make_shared<WeaponAnimationTime>(this);
+        if (Settings::game().mBodyMotion && mViewMode == VM_Normal)
+            mFace = std::make_unique<LivingFace>();
 
         for (size_t i = 0; i < ESM::PRT_Count; i++)
         {
@@ -708,6 +721,8 @@ namespace MWRender
     {
         osg::Vec3f ret = Animation::runAnimation(timepassed);
 
+        if (mFace != nullptr)
+            updateFace(timepassed);
         mHeadAnimationTime->update(timepassed);
 
         if (mFirstPersonNeckController)
@@ -824,6 +839,8 @@ namespace MWRender
         }
 
         osg::Node* node = mObjectParts[type]->getNode();
+        if (type == ESM::PRT_Head && mFace != nullptr)
+            node->addUpdateCallback(mFace->createCallback());
         if (node->getNumChildrenRequiringUpdateTraversal() > 0)
         {
             std::shared_ptr<SceneUtil::ControllerSource> src;
@@ -911,6 +928,45 @@ namespace MWRender
             else
                 reserveIndividualPart((ESM::PartReferenceType)part.mPart, group, priority);
         }
+    }
+
+    osg::Vec2f NpcAnimation::getHeadLife() const
+    {
+        return mFace != nullptr ? osg::Vec2f(mFace->getPitch(), mFace->getYaw()) : osg::Vec2f();
+    }
+
+    void NpcAnimation::updateFace(float duration)
+    {
+        if (mPtr.isEmpty() || !mPtr.isInCell())
+            return;
+        MWBase::World* const world = MWBase::Environment::get().getWorld();
+        MWBase::SoundManager* const sound = MWBase::Environment::get().getSoundManager();
+        const MWWorld::Ptr player = world->getPlayerPtr();
+        const MWMechanics::CreatureStats& stats = mPtr.getClass().getCreatureStats(mPtr);
+
+        LivingFace::State state;
+        const osg::Vec3f place = mPtr.getRefData().getPosition().asVec3();
+        const osg::Vec3f toPlayer = player.getRefData().getPosition().asVec3() - place;
+        // Eyes are too small to be seen from further away
+        if (mPtr != player && toPlayer.length2() > 1500.f * 1500.f)
+            return;
+        constexpr float eyes = 116.f;
+        state.mHead = place + osg::Vec3f(0.f, 0.f, eyes * mPtr.getCellRef().getScale());
+        state.mYaw = mPtr.getRefData().getPosition().rot[2] - getHeadYaw();
+        state.mAlive = !stats.isDead() && !stats.getKnockedDown();
+        if (mPtr != player && toPlayer.length2() < 650.f * 650.f)
+        {
+            state.mTarget = player.getRefData().getPosition().asVec3() + osg::Vec3f(0.f, 0.f, eyes);
+            const float yaw = std::atan2(toPlayer.x(), toPlayer.y()) - state.mYaw;
+            state.mHasTarget = std::cos(yaw) > 0.4f && toPlayer.length2() > 400.f;
+        }
+        state.mSpeaking = sound->sayActive(mPtr);
+        if (state.mSpeaking)
+            state.mVoice = sound->getSaySoundLoudness(mPtr) * 2.f;
+        mFace->update(duration, state);
+        mHeadAnimationTime->setMouth(mFace->getMouth());
+        if (mFace->takeBlink())
+            mHeadAnimationTime->blink();
     }
 
     bool NpcAnimation::wantsBodyMotion() const

@@ -27,6 +27,7 @@ namespace MWRender
 
     class RotateController;
     class HeadAnimationTime;
+    class LivingFace;
 
     class NpcAnimation : public ActorAnimation, public WeaponAnimation, public MWWorld::InventoryStoreListener
     {
@@ -73,6 +74,8 @@ namespace MWRender
         float mFirstPersonFieldOfView;
 
         std::shared_ptr<HeadAnimationTime> mHeadAnimationTime;
+        std::unique_ptr<LivingFace> mFace;
+        void updateFace(float duration);
         std::shared_ptr<WeaponAnimationTime> mWeaponAnimationTime;
 
         bool mSoundsDisabled;
@@ -107,6 +110,7 @@ namespace MWRender
     protected:
         void addControllers() override;
         bool wantsBodyMotion() const override;
+        osg::Vec2f getHeadLife() const override;
         bool isArrowAttached() const override;
         std::string getSheathedShieldMesh(const MWWorld::ConstPtr& shield) const override;
 

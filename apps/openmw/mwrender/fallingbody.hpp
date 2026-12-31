@@ -95,6 +95,9 @@ namespace MWRender
         using Finder = std::function<osg::MatrixTransform*(std::string_view)>;
         using Adder = std::function<void(osg::MatrixTransform*, osg::Callback*)>;
 
+        BodyFall();
+        ~BodyFall();
+
         /// Connects to the bones. Has to be called again whenever the animation's controllers are replaced.
         void attach(osg::Node* root, const Finder& find, const Adder& add);
 

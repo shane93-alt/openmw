@@ -145,7 +145,7 @@ namespace
         struct WithLockedPtr
         {
             const Impl& mImpl;
-            ConsiderateMutex& mCollisionWorldMutex;
+            MWPhysics::ConsiderateMutex& mCollisionWorldMutex;
             const MWPhysics::LockingPolicy mLockingPolicy;
 
             template <class Ptr, class FrameData>
@@ -158,7 +158,7 @@ namespace
                 // Locked shared_ptr has to be destructed after releasing mCollisionWorldMutex to avoid
                 // possible deadlock. Ptr destructor also acquires mCollisionWorldMutex.
                 const std::pair arg(std::move(ptr), frameData);
-                const Lock<ConsiderateMutex> lock(mCollisionWorldMutex, mLockingPolicy);
+                const Lock<MWPhysics::ConsiderateMutex> lock(mCollisionWorldMutex, mLockingPolicy);
                 mImpl(arg);
             }
         };

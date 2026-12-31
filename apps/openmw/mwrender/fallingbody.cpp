@@ -457,6 +457,9 @@ namespace MWRender
         bool mActive = false;
     };
 
+    BodyFall::BodyFall() = default;
+    BodyFall::~BodyFall() = default;
+
     osg::Matrixf BodyFall::getToWorld() const
     {
         const osg::NodePathList paths = mRoot->getParentalNodePaths();

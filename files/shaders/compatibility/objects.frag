@@ -466,21 +466,19 @@ vec2 screenCoords = gl_FragCoord.xy / screenRes;
         float rmLid = rmHead * (1.0 - smoothstep(0.14, 0.34, rmArea / (rmMost * rmMost)));
         if (rmLid > 0.0)
         {
-            float rmTurn = 0.5 * atan(2.0 * (rmA.x * rmA.y + rmB.x * rmB.y), rmA.x * rmA.x + rmB.x * rmB.x - rmA.y * rmA.y - rmB.y * rmB.y);
-            vec2 rmUp = vec2(-sin(rmTurn), cos(rmTurn)) * rmMost;
+            // pictures of faces stand upright
+            vec2 rmUp = vec2(0.0, rmMost);
             // lashes and the shadow under the brow are left out, and so is the eye itself
             vec4 rmSkinSum = vec4(0.0);
-            float rmNearEye = 1.0;
             for (int i = 0; i < 6; ++i)
             {
                 float rmFar = (i < 3 ? 0.7 : -0.7) * (1.0 + 0.8 * float(i < 3 ? i : i - 3));
                 vec4 rmSample = texture2D(diffuseMap, rmUV + rmUp * rmFar, 2.0);
-                rmNearEye = min(rmNearEye, rmSample.a);
                 float rmLight = rmLuma(rmSample.xyz);
                 rmSkinSum += vec4(rmSample.xyz, 1.0) * (rmSample.a * rmSample.a * rmSample.a * rmSample.a * rmLight * rmLight * rmLight + 1e-5);
             }
             // only next to an eye
-            rmLid *= smoothstep(0.03, 0.2, 1.0 - rmNearEye);
+            rmLid *= smoothstep(0.003, 0.04, 1.0 - texture2D(diffuseMap, rmUV, 5.0).a);
             vec3 rmSkinHere = rmSkinSum.xyz / rmSkinSum.w * 0.88;
             gl_FragData[0].xyz = mix(gl_FragData[0].xyz, rmSkinHere, rmLid);
             viewNormal = normalize(mix(viewNormal, normalize(gl_NormalMatrix * passNormal), rmLid));
@@ -498,10 +496,12 @@ vec2 screenCoords = gl_FragCoord.xy / screenRes;
             vec3 rmFace = normalize(gl_NormalMatrix * passNormal);
             rmLook -= rmFace * dot(rmLook, rmFace);
             rmLook *= min(1.0, 0.75 / max(length(rmLook), 1e-4));
-            vec2 rmShift = rmSlide(rmF, rmLook * 0.62);
+            vec2 rmShift = rmSlide(rmF, rmLook * 0.50);
             vec4 rmMoved = texture2D(diffuseMap, rmUV - rmShift);
             float rmInside = 1.0 - smoothstep(0.35, 0.7, rmMoved.a);
-            vec3 rmWhite = max(rmPaint, vec3(0.52, 0.50, 0.48));
+            // red and golden eyes have no white in them
+            float rmTinted = 1.0 - min(rmPaint.r, min(rmPaint.g, rmPaint.b)) / max(max(rmPaint.r, max(rmPaint.g, rmPaint.b)), 1e-3);
+            vec3 rmWhite = mix(max(rmPaint, vec3(0.52, 0.50, 0.48)), rmPaint, smoothstep(0.35, 0.7, rmTinted));
             rmPaint = mix(rmWhite, rmMoved.xyz, rmInside);
         }
         // whites of the eye are never white; only the glass over them shines

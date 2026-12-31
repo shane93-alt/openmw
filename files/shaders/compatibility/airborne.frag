@@ -33,7 +33,7 @@ void main()
             colour *= 0.75 + 0.35 * smoothstep(0.0, 0.10, abs(airAt.y));
         gl_FragData[0] = vec4(colour * cover, cover);
     }
-#if @writeNormals
+#if !@disableNormals
     gl_FragData[1] = vec4(0.0);
 #endif
 }

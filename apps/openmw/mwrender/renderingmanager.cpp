@@ -1916,9 +1916,21 @@ namespace MWRender
         if (!Settings::game().mSmallThingsInTheAir || mPlayerAnimation == nullptr || !mPlayerAnimation->getPtr().isInCell())
             return;
         // The shader has to be there first, and so does the sun
+        if (mAirborne == nullptr && !mAirborneFailed)
+        {
+            try
+            {
+                mAirborne = std::make_unique<Airborne>(
+                    mSceneRoot.get(), mResourceSystem->getSceneManager()->getShaderManager(), Mask_ParticleSystem);
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Error) << "Nothing in the air: " << e.what();
+                mAirborneFailed = true;
+            }
+        }
         if (mAirborne == nullptr)
-            mAirborne = std::make_unique<Airborne>(
-                mSceneRoot.get(), mResourceSystem->getSceneManager()->getShaderManager(), Mask_ParticleSystem);
+            return;
         const MWWorld::Cell& cell = *mPlayerAnimation->getPtr().getCell()->getCell();
         const auto colour = [](const osg::Vec4f& from) { return osg::Vec3f(from.x(), from.y(), from.z()); };
         const std::string region = cell.getRegion().toDebugString();

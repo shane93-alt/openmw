@@ -1415,7 +1415,7 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
             osg::ref_ptr<osg::Camera> camera = sd->_camera;
 
             // Further shadow maps are coarser, so lighter versions of the models are enough for them.
-            camera->setLODScale(cv.getLODScale() * (1.5f + static_cast<float>(sm_i)));
+            camera->setLODScale(cv.getLODScale() * Settings::shadows().mLighterModels * (1.5f + static_cast<float>(sm_i)));
 
             camera->setProjectionMatrix(projectionMatrix);
             camera->setViewMatrix(viewMatrix);

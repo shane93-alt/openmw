@@ -364,6 +364,7 @@ namespace MWRender
         std::unique_ptr<Water> mWater;
         std::unique_ptr<RideWaves> mRideWaves;
         std::unique_ptr<Airborne> mAirborne;
+        bool mAirborneFailed = false;
         void updateAirborne(float dt);
         void updateRideWaves(float dt);
         double mRideTime = 0.0;

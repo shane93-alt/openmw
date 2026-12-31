@@ -124,7 +124,7 @@ namespace MWRender
         if (place.mUnderWater)
             mAmount.fill(0.f);
         else if (!place.mOutdoors)
-            wanted[Motes] = 0.55f;
+            wanted[Motes] = 0.4f;
         else
         {
             const std::string region = Misc::StringUtils::lowerCase(place.mRegion);
@@ -169,7 +169,8 @@ namespace MWRender
                 flies = 0.2f;
             }
             wanted[Motes] = green * dry * (0.25f + 0.75f * day);
-            wanted[Leaves] = leaves * std::min(0.25f + place.mWind * 1.8f, 1.f);
+            // a script lets leaves come down from the trees; these are the ones a wind carries along
+            wanted[Leaves] = leaves * smooth(0.12f, 0.6f, place.mWind);
             wanted[Fireflies] = flies * night * dry * calm;
             wanted[Ash] *= dry;
         }

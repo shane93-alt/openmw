@@ -19,6 +19,8 @@
 
 #include "mwshadowtechnique.hpp"
 
+#include <components/settings/values.hpp>
+
 #include <osgShadow/ShadowedScene>
 #include <osg/CullFace>
 #include <osg/Geometry>

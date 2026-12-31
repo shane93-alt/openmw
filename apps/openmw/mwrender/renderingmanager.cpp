@@ -99,6 +99,7 @@
 #include "terrainstorage.hpp"
 #include "util.hpp"
 #include "vismask.hpp"
+#include "airborne.hpp"
 #include "ridewaves.hpp"
 #include "water.hpp"
 
@@ -1022,6 +1023,7 @@ namespace MWRender
             updateProjectionMatrix();
         }
         updateRideWaves(dt);
+        updateAirborne(paused ? 0.f : dt);
         // Cloth is heavy: a breeze only stirs it
         const float wind = mWater->hasSea() ? std::clamp(mSky->getBaseWindSpeed(), 0.f, 1.f) : 0.f;
         SceneUtil::setClothWind(osg::Vec3f(0.53f, -0.848f, 0.f) * (40.f + 620.f * wind) * (mWater->hasSea() ? 1.f : 0.f));
@@ -1907,6 +1909,32 @@ namespace MWRender
         const float soft = mTerrainStorage->getSoftness(position, mGroundWorldspace);
         if (soft > 0.f)
             prints->add(position, yaw, size, soft, left);
+    }
+
+    void RenderingManager::updateAirborne(float dt)
+    {
+        if (!Settings::game().mSmallThingsInTheAir || mPlayerAnimation == nullptr || !mPlayerAnimation->getPtr().isInCell())
+            return;
+        // The shader has to be there first, and so does the sun
+        if (mAirborne == nullptr)
+            mAirborne = std::make_unique<Airborne>(
+                mSceneRoot.get(), mResourceSystem->getSceneManager()->getShaderManager(), Mask_ParticleSystem);
+        const MWWorld::Cell& cell = *mPlayerAnimation->getPtr().getCell()->getCell();
+        const auto colour = [](const osg::Vec4f& from) { return osg::Vec3f(from.x(), from.y(), from.z()); };
+        const std::string region = cell.getRegion().toDebugString();
+        Airborne::Place place;
+        place.mRegion = region;
+        place.mOutdoors = cell.isExterior();
+        place.mUnderWater = isUnderWaves(osg::Vec3f(mCamera->getPosition()));
+        place.mHour = MWBase::Environment::get().getWorld()->getTimeStamp().getHour();
+        place.mWind = place.mOutdoors ? mSky->getBaseWindSpeed() : 0.f;
+        place.mRain = place.mOutdoors && mSky->getRainRipplesEnabled() ? mSky->getPrecipitationAlpha() : 0.f;
+        place.mWaterHeight = mWater->getHeight();
+        place.mSunColour = colour(mSunLight->getDiffuse());
+        place.mAmbient = colour(mSunLight->getAmbient());
+        const osg::Vec4f& sun = mSunLight->getPosition();
+        place.mToSun = osg::Vec3f(sun.x(), sun.y(), sun.z());
+        mAirborne->update(dt, place);
     }
 
     void RenderingManager::updateRideWaves(float dt)

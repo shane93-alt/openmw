@@ -47,6 +47,8 @@ set(SHADER_FILES
     compatibility/ripples_simulate.frag
     compatibility/fog.glsl
     compatibility/groundcover.vert
+    compatibility/airborne.vert
+    compatibility/airborne.frag
     compatibility/motion.vert
     compatibility/motion.frag
     compatibility/groundcover.frag

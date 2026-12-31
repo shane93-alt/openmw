@@ -102,6 +102,7 @@ namespace MWRender
     class NpcAnimation;
     class Pathgrid;
     class Camera;
+    class Airborne;
     class RideWaves;
     class Water;
     class TerrainStorage;
@@ -362,6 +363,8 @@ namespace MWRender
         std::unique_ptr<Objects> mObjects;
         std::unique_ptr<Water> mWater;
         std::unique_ptr<RideWaves> mRideWaves;
+        std::unique_ptr<Airborne> mAirborne;
+        void updateAirborne(float dt);
         void updateRideWaves(float dt);
         double mRideTime = 0.0;
         std::unordered_map<ESM::RefId, WorldspaceChunkMgr> mWorldspaceChunks;

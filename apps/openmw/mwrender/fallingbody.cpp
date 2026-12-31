@@ -243,13 +243,15 @@ namespace MWRender
 
             if (mTouching[i])
             {
-                // No bounce, and cloth and skin drag. Steep stairs and slopes still let a body slide.
+                // No bounce, and cloth and skin drag. Steep slopes still let a body slide, stairs hold it before long.
                 osg::Vec3f speed = mPoints[i] - mBefore[i];
                 const float into = speed * normal;
                 osg::Vec3f along = speed - normal * into;
-                const float grip = normal.z() > 0.82f ? 0.30f : 0.06f;
+                const bool holds = normal.z() > 0.70f;
+                const float grip = holds ? 0.38f : 0.06f;
+                const float still = normal.z() > 0.82f || mTime < 0.9f ? 0.03f : 0.17f;
                 along *= 1.f - grip;
-                if (normal.z() > 0.82f && along.length2() < 0.0009f)
+                if (holds && along.length2() < still * still)
                     along = osg::Vec3f();
                 mBefore[i] = mPoints[i] - along - normal * std::max(into, 0.f) * 0.1f;
             }

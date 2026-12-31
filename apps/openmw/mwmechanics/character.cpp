@@ -54,6 +54,7 @@
 #include "npcstats.hpp"
 #include "security.hpp"
 #include "spellcasting.hpp"
+#include "strikes.hpp"
 #include "weapontype.hpp"
 
 namespace
@@ -1592,7 +1593,8 @@ namespace MWMechanics
                         }
                         if (!effects->empty())
                         {
-                            if (mCanCast)
+                            // Hands that burn need no glitter
+                            if (mCanCast && !Strikes::coversHands())
                             {
                                 const ESM::MagicEffect* effect = store.get<ESM::MagicEffect>().find(
                                     effects->back().mData.mEffectID); // use last effect of list for color of VFX_Hands

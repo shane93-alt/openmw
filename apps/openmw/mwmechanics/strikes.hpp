@@ -43,6 +43,7 @@ namespace MWMechanics::Strikes
     /// @name Spells. Each returns true if the old picture of it is not needed any more.
     /// @{
     bool cast(const MWWorld::Ptr& caster, const ESM::MagicEffect& effect);
+    bool coversHands();
     bool flies(osg::Node* node, const ESM::EffectList& effects);
     bool explodes(const ESM::MagicEffect& effect, const osg::Vec3f& position, float radius);
     bool takes(const MWWorld::Ptr& target, const ESM::MagicEffect& effect, bool isNew);

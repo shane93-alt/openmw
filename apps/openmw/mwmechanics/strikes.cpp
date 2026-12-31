@@ -472,6 +472,11 @@ namespace MWMechanics::Strikes
         return element != Element::Arcane;
     }
 
+    bool coversHands()
+    {
+        return hasSpells() && getImpacts() != nullptr;
+    }
+
     bool flies(osg::Node* node, const ESM::EffectList& effects)
     {
         MWRender::Impacts* const impacts = hasSpells() ? getImpacts() : nullptr;

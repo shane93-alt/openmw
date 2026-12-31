@@ -273,8 +273,7 @@ namespace MWLua
                         autoTransform = options->get_or("autoTransform", true), transform] {
                         MWRender::Animation* anim = getMutableAnimationOrThrow(object);
 
-                        if (!loop
-                            && MWMechanics::Strikes::replacesOn(
+                        if (MWMechanics::Strikes::replacesOn(
                                 object.ptr(), VFS::Path::Normalized(model).value(), effectId))
                             return;
                         anim->addEffect(model, effectId, loop, boneName, particleTexture, useAmbientLight,

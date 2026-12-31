@@ -1,6 +1,7 @@
 #ifndef OPENMW_MWRENDER_WATER_H
 #define OPENMW_MWRENDER_WATER_H
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -75,6 +76,11 @@ namespace MWRender
         bool mInterior;
         bool mShowWorld;
 
+        // How high the sea runs now, and how high the wind wants it
+        float mWaveHeight = 0.f;
+        float mWantedWaveHeight = 0.f;
+        std::function<float(const osg::Vec3f&)> mGroundHeight;
+
         osg::Callback* mCullCallback;
         osg::ref_ptr<osg::Callback> mShaderWaterStateSetUpdater;
 
@@ -103,6 +109,14 @@ namespace MWRender
         bool isVisible() const { return mEnabled && mToggled; }
 
         bool isUnderwater(const osg::Vec3f& pos) const;
+
+        /// The same with the waves of this moment, for the eye of the viewer
+        bool isUnderWaves(const osg::Vec3f& pos, double time) const;
+
+        /// @param wind from 0 to 1
+        void setWind(float wind);
+        void setGroundHeight(std::function<float(const osg::Vec3f&)> height) { mGroundHeight = std::move(height); }
+        float getWaveHeight() const { return mInterior ? 0.f : mWaveHeight; }
 
         /// adds an emitter, position will be tracked automatically using its scene node
         void addEmitter(const MWWorld::Ptr& ptr, float scale = 1.f, float force = 1.f);

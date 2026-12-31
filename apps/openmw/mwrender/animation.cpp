@@ -31,6 +31,7 @@
 #include <components/misc/constants.hpp>
 #include <components/misc/pathhelpers.hpp>
 #include <components/misc/resourcehelpers.hpp>
+#include <components/misc/rng.hpp>
 
 #include <components/vfs/manager.hpp>
 #include <components/vfs/pathutil.hpp>
@@ -63,6 +64,7 @@
 #include "../mwphysics/raycasting.hpp"
 
 #include "bodymotion.hpp"
+#include "fallingbody.hpp"
 
 #include "../mwmechanics/character.hpp" // FIXME: for MWMechanics::Priority
 #include "../mwmechanics/weapontype.hpp"
@@ -1452,6 +1454,8 @@ namespace MWRender
 
         if (mBodyMotion != nullptr)
             updateBodyMotion(duration);
+        if (mBodyFall != nullptr)
+            updateBodyFall(duration);
 
         return movement;
     }
@@ -1977,26 +1981,45 @@ namespace MWRender
         mSpineController = addRotateController("bip01 spine1");
         mRootController = addRotateController("bip01");
 
+        const auto findBone = [&](std::string_view bone) -> osg::MatrixTransform* {
+            const auto iter = getNodeMap().find(bone);
+            if (iter == getNodeMap().end() || !isAnimated(iter->second)
+                || dynamic_cast<osgAnimation::Bone*>(iter->second.get()) != nullptr)
+                return nullptr;
+            return iter->second.get();
+        };
+        const auto addToBone = [&](osg::MatrixTransform* node, osg::Callback* callback) {
+            node->addUpdateCallback(callback);
+            mActiveControllers.emplace_back(node, callback);
+        };
+
         if (!Settings::game().mBodyMotion || mObjectRoot == nullptr || !wantsBodyMotion())
         {
             mBodyMotion.reset();
+            mBodyFall.reset();
             return;
         }
         if (mBodyMotion == nullptr)
             mBodyMotion = std::make_unique<BodyMotion>();
-        mBodyMotion->attach(
+        mBodyMotion->attach(mObjectRoot.get(), findBone, addToBone);
+
+        if (!Settings::game().mBodiesFall)
+        {
+            mBodyFall.reset();
+            return;
+        }
+        if (mBodyFall == nullptr)
+            mBodyFall = std::make_unique<BodyFall>();
+        // Comes after the movements above, and so has the last word
+        mBodyFall->attach(
             mObjectRoot.get(),
             [&](std::string_view bone) -> osg::MatrixTransform* {
                 const auto iter = getNodeMap().find(bone);
-                if (iter == getNodeMap().end() || !isAnimated(iter->second)
-                    || dynamic_cast<osgAnimation::Bone*>(iter->second.get()) != nullptr)
+                if (iter == getNodeMap().end() || dynamic_cast<osgAnimation::Bone*>(iter->second.get()) != nullptr)
                     return nullptr;
                 return iter->second.get();
             },
-            [&](osg::MatrixTransform* node, osg::Callback* callback) {
-                node->addUpdateCallback(callback);
-                mActiveControllers.emplace_back(node, callback);
-            });
+            addToBone);
     }
 
     bool Animation::wantsBodyMotion() const
@@ -2032,6 +2055,59 @@ namespace MWRender
                 normal = result.mHitNormal;
                 return true;
             });
+    }
+
+    void Animation::updateBodyFall(float duration)
+    {
+        if (duration <= 0.f || mPtr.isEmpty() || !mPtr.isInCell() || !mPtr.getClass().isActor())
+            return;
+        MWBase::World* const world = MWBase::Environment::get().getWorld();
+        const osg::Vec3f place = mPtr.getRefData().getPosition().asVec3();
+        if (!mPtr.getClass().getCreatureStats(mPtr).isDead())
+        {
+            const osg::Vec3f speed = (place - mLastPlace) / duration;
+            mLastSpeed = mSeenAlive && speed.length() < 1500.f ? mLastSpeed * 0.7f + speed * 0.3f : osg::Vec3f();
+            mLastPlace = place;
+            mSeenAlive = true;
+            if (mBodyFall->isFalling())
+                mBodyFall->stop();
+            return;
+        }
+
+        const MWWorld::Ptr player = world->getPlayerPtr();
+        if (mSeenAlive)
+        {
+            mSeenAlive = false;
+            osg::Vec3f away = place - player.getRefData().getPosition().asVec3();
+            // In water a body sinks slowly, which the old animation shows well
+            if (away.length2() < 4000.f * 4000.f && !world->isSwimming(mPtr))
+            {
+                // Toppled by the last blow, if it came from close by. Otherwise by chance, but never by nothing.
+                away.z() = 0.f;
+                osg::Vec3f push;
+                if (mPtr != player && away.length() > 1.f && away.length() < 400.f)
+                    push = away / away.length() * 62.f;
+                else
+                {
+                    const float angle = Misc::Rng::rollClosedProbability() * 6.2831853f;
+                    push = osg::Vec3f(std::sin(angle), std::cos(angle), 0.f) * 45.f;
+                }
+                mBodyFall->start(mLastSpeed, push);
+            }
+        }
+        if (!mBodyFall->isFalling())
+            return;
+
+        const MWPhysics::RayCastingInterface* const rays = world->getRayCasting();
+        mBodyFall->update(duration, [rays](const osg::Vec3f& from, const osg::Vec3f& to, BodyPhysics::Contact& contact) {
+            const MWPhysics::RayCastingResult result = rays->castRay(from, to,
+                MWPhysics::CollisionType_World | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_Door);
+            if (!result.mHit)
+                return false;
+            contact.mPosition = result.mHitPos;
+            contact.mNormal = result.mHitNormal;
+            return true;
+        });
     }
 
     osg::ref_ptr<RotateController> Animation::addRotateController(std::string_view bone)

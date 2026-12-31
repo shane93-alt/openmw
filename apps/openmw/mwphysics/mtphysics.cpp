@@ -145,7 +145,7 @@ namespace
         struct WithLockedPtr
         {
             const Impl& mImpl;
-            std::shared_mutex& mCollisionWorldMutex;
+            ConsiderateMutex& mCollisionWorldMutex;
             const MWPhysics::LockingPolicy mLockingPolicy;
 
             template <class Ptr, class FrameData>
@@ -158,7 +158,7 @@ namespace
                 // Locked shared_ptr has to be destructed after releasing mCollisionWorldMutex to avoid
                 // possible deadlock. Ptr destructor also acquires mCollisionWorldMutex.
                 const std::pair arg(std::move(ptr), frameData);
-                const Lock<std::shared_mutex> lock(mCollisionWorldMutex, mLockingPolicy);
+                const Lock<ConsiderateMutex> lock(mCollisionWorldMutex, mLockingPolicy);
                 mImpl(arg);
             }
         };
@@ -587,6 +587,14 @@ namespace MWPhysics
     {
         MaybeLock lock(mCollisionWorldMutex, mLockingPolicy);
         mCollisionWorld->rayTest(rayFromWorld, rayToWorld, resultCallback);
+    }
+
+    void PhysicsTaskScheduler::rayTestPatiently(const btVector3& rayFromWorld, const btVector3& rayToWorld,
+        btCollisionWorld::RayResultCallback& resultCallback) const
+    {
+        mCollisionWorldMutex.lockSharedPatiently();
+        mCollisionWorld->rayTest(rayFromWorld, rayToWorld, resultCallback);
+        mCollisionWorldMutex.unlockSharedPatiently();
     }
 
     void PhysicsTaskScheduler::convexSweepTest(const btConvexShape* castShape, const btTransform& from,

@@ -1,7 +1,9 @@
 #include "water.hpp"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <sstream>
 
 #include <osg/ClipNode>
@@ -48,6 +50,7 @@
 #include "ripplesimulation.hpp"
 #include "util.hpp"
 #include "vismask.hpp"
+#include "waves.hpp"
 
 #ifndef GL_SAMPLES
 #define GL_SAMPLES 0x80A9
@@ -560,6 +563,15 @@ namespace MWRender
             mSimulation->setRipples(nullptr);
         }
 
+        // Waves need a mesh that is fine around the viewer; the flat pictures of the simple water need their old one
+        const osg::ref_ptr<osg::Geometry> mesh = Settings::water().mShader
+            ? createWaveGeometry()
+            : SceneUtil::createWaterGeometry(Constants::CellSizeInUnits * 150, 40, 900);
+        mWaterGeom->setVertexArray(mesh->getVertexArray());
+        mWaterGeom->setTexCoordArray(0, mesh->getTexCoordArray(0));
+        mWaterGeom->setNormalArray(mesh->getNormalArray(), osg::Array::BIND_OVERALL);
+        mWaterGeom->setPrimitiveSetList(mesh->getPrimitiveSetList());
+
         mWaterNode->setStateSet(nullptr);
         mWaterGeom->setStateSet(nullptr);
         mWaterGeom->setUpdateCallback(nullptr);
@@ -685,6 +697,7 @@ namespace MWRender
                 stateset->addUniform(new osg::Uniform("rippleMap", 4));
             }
             stateset->addUniform(new osg::Uniform("nodePosition", osg::Vec3f(mWater->getPosition())));
+            stateset->addUniform(new osg::Uniform("waveHeight", 0.f));
         }
 
         void apply(osg::StateSet* stateset, osg::NodeVisitor* nv) override
@@ -703,6 +716,7 @@ namespace MWRender
                 stateset->setTextureAttribute(4, mRipples->getColorTexture(), osg::StateAttribute::ON);
             }
             stateset->getUniform("nodePosition")->set(osg::Vec3f(mWater->getPosition()));
+            stateset->getUniform("waveHeight")->set(mWater->getWaveHeight());
         }
 
     private:
@@ -827,10 +841,19 @@ namespace MWRender
             mRainSettingsUpdater->setRainIntensity(rainIntensity);
     }
 
+    void Water::setWind(float wind)
+    {
+        mWantedWaveHeight = 4.f + 56.f * std::clamp(wind, 0.f, 0.9f);
+        // Whoever arrives in the middle of a storm finds the sea already rough
+        if (mWaveHeight == 0.f)
+            mWaveHeight = mWantedWaveHeight;
+    }
+
     void Water::update(float dt, bool paused)
     {
         if (!paused)
         {
+            mWaveHeight += (mWantedWaveHeight - mWaveHeight) * (1.f - std::exp(-dt / 9.f));
             mSimulation->update(dt);
         }
 
@@ -860,6 +883,17 @@ namespace MWRender
     bool Water::isUnderwater(const osg::Vec3f& pos) const
     {
         return pos.z() < mTop && mToggled && mEnabled;
+    }
+
+    bool Water::isUnderWaves(const osg::Vec3f& pos, double time) const
+    {
+        if (!mToggled || !mEnabled)
+            return false;
+        const float height = getWaveHeight();
+        if (height <= 0.f || std::abs(pos.z() - mTop) > height)
+            return isUnderwater(pos);
+        const float depth = mGroundHeight ? mTop - mGroundHeight(pos) : 2000.f;
+        return pos.z() < mTop + height * waveOpen(osg::Vec2f(pos.x(), pos.y()), time) * waveRoom(depth);
     }
 
     osg::Vec3f Water::getSceneNodeCoordinates(int gridX, int gridY)

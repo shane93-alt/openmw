@@ -249,6 +249,12 @@ namespace MWRender
 
         void setViewDistance(float distance, bool delay = false);
 
+        /// Whether the eye is under the surface of the water, waves included
+        bool isUnderWaves(const osg::Vec3f& position) const;
+
+        /// The stronger the wind, the higher the waves
+        void setWind(float wind);
+
         float getTerrainHeightAt(const osg::Vec3f& pos, ESM::RefId worldspace);
 
         // camera stuff

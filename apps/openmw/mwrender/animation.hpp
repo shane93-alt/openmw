@@ -51,6 +51,7 @@ namespace MWRender
 
     class ResetAccumRootCallback;
     class BodyMotion;
+    class BodyFall;
     class RotateController;
     class TransparencyUpdater;
 
@@ -230,6 +231,11 @@ namespace MWRender
         osg::ref_ptr<RotateController> mSpineController;
         osg::ref_ptr<RotateController> mRootController;
         std::unique_ptr<BodyMotion> mBodyMotion;
+        std::unique_ptr<BodyFall> mBodyFall;
+        // Only who was seen alive can be seen falling
+        bool mSeenAlive = false;
+        osg::Vec3f mLastPlace;
+        osg::Vec3f mLastSpeed;
         float mHeadYawRadians;
         float mHeadPitchRadians;
         float mUpperBodyYawRadians;
@@ -318,6 +324,7 @@ namespace MWRender
         /// Actors in the world, not their arms alone and not their pictures in menus
         virtual bool wantsBodyMotion() const;
         void updateBodyMotion(float duration);
+        void updateBodyFall(float duration);
 
 
         void removeFromSceneImpl();

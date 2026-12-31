@@ -269,7 +269,7 @@ namespace MWPhysics
         callback.m_collisionFilterGroup = 0xff;
         callback.m_collisionFilterMask = CollisionType_World | CollisionType_HeightMap | CollisionType_Door;
         callback.m_flags |= btTriangleRaycastCallback::kF_KeepUnflippedNormal;
-        mTaskScheduler->rayTest(btFrom, btTo, callback);
+        mTaskScheduler->rayTestPatiently(btFrom, btTo, callback);
         if (!callback.hasHit())
             return false;
         position = Misc::Convert::toOsg(callback.m_hitPointWorld);

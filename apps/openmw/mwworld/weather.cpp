@@ -880,6 +880,8 @@ namespace MWWorld
             mNextWindSpeed = result.mNextWindSpeed;
         }
 
+        mRendering.setWind(result.mWindSpeed);
+
         mIsStorm = result.getIsStorm();
         mUseTorches = result.getUseTorches();
 

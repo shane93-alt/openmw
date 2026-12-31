@@ -424,6 +424,7 @@ namespace MWRender
         // water goes after terrain for correct waterculling order
         mWater = std::make_unique<Water>(
             sceneRoot->getParent(0), sceneRoot, mResourceSystem, mViewer->getIncrementalCompileOperation());
+        mWater->setGroundHeight([this](const osg::Vec3f& position) { return mTerrain->getHeightAt(position); });
         mPostProcessor->setupTransparentBin(mWater.get());
 
         mCamera = std::make_unique<Camera>(mViewer->getCamera());
@@ -1021,7 +1022,7 @@ namespace MWRender
         float fogUnderwaterEnd = mFog->getFogEnd(true);
         osg::Vec4f fogUnderwaterColor = mFog->getFogColor(true);
 
-        bool isUnderwater = mWater->isUnderwater(mCamera->getPosition());
+        bool isUnderwater = isUnderWaves(osg::Vec3f(mCamera->getPosition()));
 
         mStateUpdater->setFogColor(fogColor);
         mStateUpdater->setFogStart(fogStart);
@@ -1779,6 +1780,17 @@ namespace MWRender
     float RenderingManager::getTerrainHeightAt(const osg::Vec3f& pos, ESM::RefId worldspace)
     {
         return getWorldspaceChunkMgr(worldspace).mTerrain->getHeightAt(pos);
+    }
+
+    bool RenderingManager::isUnderWaves(const osg::Vec3f& position) const
+    {
+        const osg::FrameStamp* stamp = mViewer->getFrameStamp();
+        return mWater->isUnderWaves(position, stamp != nullptr ? stamp->getSimulationTime() : 0.0);
+    }
+
+    void RenderingManager::setWind(float wind)
+    {
+        mWater->setWind(wind);
     }
 
     void RenderingManager::overrideFieldOfView(float val)

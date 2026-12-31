@@ -12,6 +12,7 @@
 
 #include <BulletCollision/CollisionDispatch/btCollisionWorld.h>
 
+#include "considerate.hpp"
 #include "components/misc/budgetmeasurement.hpp"
 #include "components/misc/framestats.hpp"
 #include "physicssystem.hpp"
@@ -49,6 +50,10 @@ namespace MWPhysics
 
         // Thread safe wrappers
         void rayTest(const btVector3& rayFromWorld, const btVector3& rayToWorld,
+            btCollisionWorld::RayResultCallback& resultCallback) const;
+
+        /// The same for work that has no hurry: it waits while the game is busy with the collision world
+        void rayTestPatiently(const btVector3& rayFromWorld, const btVector3& rayToWorld,
             btCollisionWorld::RayResultCallback& resultCallback) const;
         void convexSweepTest(const btConvexShape* castShape, const btTransform& from, const btTransform& to,
             btCollisionWorld::ConvexResultCallback& resultCallback) const;
@@ -112,7 +117,7 @@ namespace MWPhysics
         std::vector<std::thread> mThreads;
 
         mutable std::shared_mutex mSimulationMutex;
-        mutable std::shared_mutex mCollisionWorldMutex;
+        mutable ConsiderateMutex mCollisionWorldMutex;
         mutable std::shared_mutex mLOSCacheMutex;
         mutable std::mutex mUpdateAabbMutex;
 

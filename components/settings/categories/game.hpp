@@ -40,6 +40,7 @@ namespace Settings
         SettingValue<bool> mRebalanceSoulGemValues{ mIndex, "Game", "rebalance soul gem values" };
         SettingValue<bool> mUseAdditionalAnimSources{ mIndex, "Game", "use additional anim sources" };
         SettingValue<bool> mBodyMotion{ mIndex, "Game", "body motion" };
+        SettingValue<bool> mBodiesFall{ mIndex, "Game", "bodies fall" };
         SettingValue<bool> mHangingCloth{ mIndex, "Game", "hanging cloth" };
         SettingValue<bool> mSmoothAnimTransitions{ mIndex, "Game", "smooth animation transitions" };
         SettingValue<bool> mBarterDispositionChangeIsPermanent{ mIndex, "Game",

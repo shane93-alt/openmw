@@ -22,6 +22,7 @@
 
 #include "opaqueblit.hpp"
 #include "pingpongcanvas.hpp"
+#include "steadypicture.hpp"
 #include "transparentpass.hpp"
 
 #include <memory>
@@ -203,6 +204,15 @@ namespace MWRender
         /// Share of the window size (for each side) at which the scene is drawn before it is enlarged.
         static float getRenderScale();
 
+        /// Whether each frame should look at a slightly different place in every dot
+        bool wantsJitter() const
+        {
+            return mUsePostProcessing && mSteadyPicture != nullptr && mSteadyPicture->isWorking();
+        }
+
+        /// What has changed for the coming frame. Its view is added later.
+        void setMoment(SteadyPicture::Moment moment) { mMoment = std::move(moment); }
+
         int renderWidth() const;
         int renderHeight() const;
 
@@ -274,6 +284,8 @@ namespace MWRender
         osg::ref_ptr<Fx::StateUpdater> mStateUpdater;
         osg::ref_ptr<PingPongCull> mPingPongCull;
         std::array<osg::ref_ptr<PingPongCanvas>, 2> mCanvases;
+        std::shared_ptr<SteadyPicture> mSteadyPicture;
+        SteadyPicture::Moment mMoment;
         osg::ref_ptr<TransparentDepthBinCallback> mTransparentDepthPostPass;
         osg::ref_ptr<OpaqueColorBinCallback> mOpaqueColorResolve;
         osg::ref_ptr<DistortionCallback> mDistortionCallback;

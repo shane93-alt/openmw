@@ -390,6 +390,15 @@ namespace MWRender
         bool mUpdateProjectionMatrix = false;
         bool mNight = false;
         osg::Vec2f mProjectionOffset;
+        osg::Matrixd mProjection;
+        osg::Matrixd mUnreversedProjection;
+        int mJitterFrame = 0;
+        bool mJittered = false;
+        std::map<const MWWorld::LiveCellRefBase*, std::pair<osg::Vec3d, float>> mMoverPlaces;
+
+        void applyProjection(const osg::Vec2f& jitter);
+        void updateSteadyPicture();
+
         const MWWorld::GroundcoverStore& mGroundCoverStore;
         std::map<std::string, std::string> mAppliedShadowDefines;
 

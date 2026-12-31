@@ -46,6 +46,14 @@ jobs:
         key: remaster-release
         max-size: 1500M
 
+    # Sources and shader compiler of AMD's FSR 2, MIT licence
+    - name: Fetch FSR 2
+      shell: bash
+      run: |
+        git init -q deps/fsr2 && cd deps/fsr2
+        git fetch -q --depth 1 https://github.com/JuanDiegoMontoya/FidelityFX-FSR2-OpenGL.git f188a0d839665cf110957c1510dfeba4e746aa98
+        git checkout -q FETCH_HEAD
+
     - name: Configure
       run: >
         cmake -S . -B build -G Ninja
@@ -56,6 +64,7 @@ jobs:
         -D CMAKE_TOOLCHAIN_FILE='${{ github.workspace }}/deps/vcpkg/scripts/buildsystems/vcpkg.cmake'
         -D LuaJit_INCLUDE_DIR='${{ github.workspace }}/deps/vcpkg/installed/x64-windows/include/luajit'
         -D LuaJit_LIBRARY='${{ github.workspace }}/deps/vcpkg/installed/x64-windows/lib/lua51.lib'
+        -D OPENMW_FSR2_DIR='${{ github.workspace }}/deps/fsr2'
         -D OPENMW_USE_SYSTEM_SQLITE3=OFF
         -D OPENMW_USE_SYSTEM_YAML_CPP=OFF
         -D BUILD_LAUNCHER=OFF

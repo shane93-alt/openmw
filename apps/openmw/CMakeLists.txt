@@ -18,7 +18,7 @@ set(OPENMW_HEADERS
 source_group(apps/openmw FILES main.cpp androidmain.cpp ${OPENMW_SOURCES} ${OPENMW_HEADERS} ${OPENMW_RESOURCES})
 
 add_openmw_dir (mwrender
-    actors objects renderingmanager animation rotatecontroller bodymotion fallingbody livingface waves sky skyutil npcanimation esm4npcanimation vismask
+    actors objects renderingmanager animation rotatecontroller bodymotion fallingbody livingface waves steadypicture fsr2bridge sky skyutil npcanimation esm4npcanimation vismask
     creatureanimation effectmanager util renderinginterface pathgrid rendermode weaponanimation screenshotmanager
     bulletdebugdraw globalmap characterpreview camera localmap water terrainstorage ripplesimulation
     renderbin actoranimation landmanager navmesh actorspaths recastmesh fogmanager objectpaging groundcover
@@ -191,7 +191,21 @@ target_link_libraries(openmw-lib
     components
 )
 
+# AMD FidelityFX Super Resolution 2 with an OpenGL backend: https://github.com/JuanDiegoMontoya/FidelityFX-FSR2-OpenGL
+set(OPENMW_FSR2_DIR "" CACHE PATH "Where the sources of FSR 2 for OpenGL are. Built without it when empty.")
+if (OPENMW_FSR2_DIR)
+    set(FFX_FSR2_API_DX12 OFF CACHE BOOL "" FORCE)
+    set(FFX_FSR2_API_VK OFF CACHE BOOL "" FORCE)
+    set(FFX_FSR2_API_GL ON CACHE BOOL "" FORCE)
+    set(CMAKE_GENERATOR_PLATFORM x64)
+    add_subdirectory(${OPENMW_FSR2_DIR}/src/ffx-fsr2-api ${CMAKE_BINARY_DIR}/fsr2)
+    target_link_libraries(openmw-lib ffx_fsr2_api_gl_x64 ffx_fsr2_api_x64)
+    target_include_directories(openmw-lib PRIVATE ${OPENMW_FSR2_DIR}/src/ffx-fsr2-api)
+    target_compile_definitions(openmw-lib PRIVATE OPENMW_FSR2)
+endif()
+
 if (MSVC AND PRECOMPILE_HEADERS_WITH_MSVC)
+    set_source_files_properties(mwrender/fsr2bridge.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     target_precompile_headers(openmw-lib PRIVATE
         <boost/program_options/options_description.hpp>
 

@@ -38,6 +38,7 @@
 #include "renderbin.hpp"
 #include "renderingmanager.hpp"
 #include "sky.hpp"
+#include "steadypicture.hpp"
 #include "transparentpass.hpp"
 #include "vismask.hpp"
 #include "water.hpp"
@@ -140,6 +141,14 @@ namespace MWRender
 
         for (auto& canvas : mCanvases)
             canvas = new PingPongCanvas(shaderManager, luminanceCalculator);
+
+        if (Settings::video().mSteadyPicture && Settings::postProcessing().mEnabled
+            && Settings::postProcessing().mHdrScene && getRenderScale() >= 1.f && !Stereo::getStereo())
+        {
+            mSteadyPicture = std::make_shared<SteadyPicture>(shaderManager);
+            for (auto& canvas : mCanvases)
+                canvas->setSteadyPicture(mSteadyPicture);
+        }
 
         mHUDCamera->setReferenceFrame(osg::Camera::ABSOLUTE_RF);
         mHUDCamera->setRenderOrder(osg::Camera::POST_RENDER);
@@ -326,6 +335,7 @@ namespace MWRender
 
         mCanvases[frameId]->setTextureScene(getTexture(Tex_Scene, frameId));
         mCanvases[frameId]->setTextureDepth(getTexture(Tex_OpaqueDepth, frameId));
+        mCanvases[frameId]->setTextureOpaqueScene(getTexture(Tex_OpaqueColor, frameId));
         mCanvases[frameId]->setTextureDistortion(getTexture(Tex_Distortion, frameId));
 
         mTransparentDepthPostPass->mFbo[frameId] = mFbos[frameId][FBO_Primary];
@@ -350,6 +360,14 @@ namespace MWRender
         // per-frame data
         if (frame != mLastFrameNumber)
         {
+            if (wantsJitter() && mMoment.mFresh)
+            {
+                mMoment.mView = mViewer->getCamera()->getViewMatrix();
+                mMoment.mTime = cv->getFrameStamp()->getReferenceTime();
+                mSteadyPicture->setMoment(frameId, std::move(mMoment));
+                mMoment = {};
+            }
+
             mLastFrameNumber = frame;
             auto stamp = cv->getFrameStamp();
 

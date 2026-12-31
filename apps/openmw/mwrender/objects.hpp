@@ -58,6 +58,14 @@ namespace MWRender
         void insertNPC(const MWWorld::Ptr& ptr);
         void insertCreature(const MWWorld::Ptr& ptr, const std::string& model, bool weaponsShields);
 
+        template <class Function>
+        void forEach(Function&& function) const
+        {
+            for (const auto& [base, animation] : mObjects)
+                if (animation != nullptr)
+                    function(*animation);
+        }
+
         Animation* getAnimation(const MWWorld::Ptr& ptr);
         const Animation* getAnimation(const MWWorld::ConstPtr& ptr) const;
 

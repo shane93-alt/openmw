@@ -13,6 +13,7 @@
 #include <osg/Texture2DArray>
 
 #include "postprocessor.hpp"
+#include "steadypicture.hpp"
 
 #ifndef GL_TIMESTAMP
 #define GL_TIMESTAMP 0x8E28
@@ -300,6 +301,11 @@ namespace MWRender
                 { GL_COLOR_ATTACHMENT0_EXT, GL_COLOR_ATTACHMENT2_EXT },
                 { GL_COLOR_ATTACHMENT0_EXT, GL_COLOR_ATTACHMENT1_EXT } } };
 
+        osg::ref_ptr<osg::Texture> scene = mTextureScene;
+        if (mSteady != nullptr)
+            scene = mSteady->draw(renderInfo, frameId, mTextureScene, mTextureOpaqueScene, mTextureDepth,
+                [&] { drawGeometry(renderInfo); });
+
         (mAvgLum) ? mLuminanceCalculator->enable() : mLuminanceCalculator->disable();
 
         // A histogram based approach is superior way to calculate scene luminance. Using mipmaps is more broadly
@@ -405,7 +411,7 @@ namespace MWRender
 
                 // VR-TODO: This won't actually work for tex2darrays
                 if (lastShader == 0)
-                    pass.mStateSet->setTextureAttribute(PostProcessor::Unit_LastShader, mTextureScene);
+                    pass.mStateSet->setTextureAttribute(PostProcessor::Unit_LastShader, scene);
                 else
                     pass.mStateSet->setTextureAttribute(PostProcessor::Unit_LastShader,
                         (osg::Texture*)mFbos[lastShader - GL_COLOR_ATTACHMENT0_EXT]
@@ -413,7 +419,7 @@ namespace MWRender
                             .getTexture());
 
                 if (lastDraw == 0)
-                    pass.mStateSet->setTextureAttribute(PostProcessor::Unit_LastPass, mTextureScene);
+                    pass.mStateSet->setTextureAttribute(PostProcessor::Unit_LastPass, scene);
                 else
                     pass.mStateSet->setTextureAttribute(PostProcessor::Unit_LastPass,
                         (osg::Texture*)mFbos[lastDraw - GL_COLOR_ATTACHMENT0_EXT]

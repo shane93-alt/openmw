@@ -21,6 +21,8 @@ namespace Shader
 
 namespace MWRender
 {
+    class SteadyPicture;
+
     class PingPongCanvas : public osg::Geometry
     {
     public:
@@ -54,6 +56,10 @@ namespace MWRender
 
         void setTextureDistortion(osg::ref_ptr<osg::Texture> tex) { mTextureDistortion = tex; }
 
+        void setTextureOpaqueScene(osg::ref_ptr<osg::Texture> tex) { mTextureOpaqueScene = tex; }
+
+        void setSteadyPicture(std::shared_ptr<SteadyPicture> steady) { mSteady = std::move(steady); }
+
         void setCalculateAvgLum(bool enabled) { mAvgLum = enabled; }
 
         void setPostProcessing(bool enabled) { mPostprocessing = enabled; }
@@ -82,6 +88,8 @@ namespace MWRender
         mutable osg::ref_ptr<osg::FrameBufferObject> mUpscaledFramebuffer;
 
         osg::ref_ptr<osg::Texture> mTextureScene;
+        osg::ref_ptr<osg::Texture> mTextureOpaqueScene;
+        std::shared_ptr<SteadyPicture> mSteady;
         osg::ref_ptr<osg::Texture> mTextureDepth;
         osg::ref_ptr<osg::Texture> mTextureNormals;
         osg::ref_ptr<osg::Texture> mTextureDistortion;

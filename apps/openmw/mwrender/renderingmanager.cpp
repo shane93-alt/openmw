@@ -82,6 +82,7 @@
 #include "camera.hpp"
 #include "characterpreview.hpp"
 #include "effectmanager.hpp"
+#include "fsr2bridge.hpp"
 #include "fogmanager.hpp"
 #include "groundcover.hpp"
 #include "localmap.hpp"
@@ -1012,6 +1013,7 @@ namespace MWRender
             updateProjectionMatrix();
         }
         mCamera->update(dt, paused);
+        updateSteadyPicture();
         mGroundMap->update(mCamera->getPosition(), mGroundEnabled);
 
         float fogStart = mFog->getFogStart(false);
@@ -1477,6 +1479,89 @@ namespace MWRender
         mWater->emitRipple(pos);
     }
 
+    void RenderingManager::applyProjection(const osg::Vec2f& jitter)
+    {
+        osg::Matrixd projection = mProjection;
+        osg::Matrixd unreversed = mUnreversedProjection;
+        if (jitter.x() != 0.f || jitter.y() != 0.f)
+        {
+            const osg::Matrixd shift = osg::Matrixd::translate(jitter.x() * 2.0 / mPostProcessor->renderWidth(),
+                jitter.y() * 2.0 / mPostProcessor->renderHeight(), 0.0);
+            projection.postMult(shift);
+            unreversed.postMult(shift);
+        }
+
+        // We always set the cameras projection matrix to the un-reversed variant for correct frustum culling.
+        mViewer->getCamera()->setProjectionMatrix(unreversed);
+        mPerViewUniformStateUpdater->setProjectionMatrix(projection);
+        if (mPostProcessor)
+            mPostProcessor->getStateUpdater()->setProjectionMatrix(mPerViewUniformStateUpdater->getProjectionMatrix());
+    }
+
+    void RenderingManager::updateSteadyPicture()
+    {
+        if (!mPostProcessor->wantsJitter())
+        {
+            if (mJittered)
+                applyProjection(osg::Vec2f());
+            mJittered = false;
+            mMoverPlaces.clear();
+            return;
+        }
+
+        SteadyPicture::Moment moment;
+        float x = 0.f;
+        float y = 0.f;
+        Fsr2Bridge::getJitter(mJitterFrame++, x, y);
+        moment.mJitter.set(x, y);
+        moment.mProjection = mProjection;
+        moment.mNear = mNearClip;
+        moment.mFar = mViewDistance;
+        moment.mFov = osg::DegreesToRadians(mFieldOfViewOverridden ? mFieldOfViewOverride : mFieldOfView);
+        applyProjection(moment.mJitter);
+        mJittered = true;
+
+        // Who moved since the last frame, and how
+        const osg::Vec3d eye = mCamera->getPosition();
+        std::map<const MWWorld::LiveCellRefBase*, std::pair<osg::Vec3d, float>> places;
+        std::vector<std::pair<double, SteadyPicture::Mover>> found;
+        const auto look = [&](const MWWorld::ConstPtr& ptr) {
+            if (ptr.isEmpty() || !ptr.getClass().isActor())
+                return;
+            const ESM::Position& position = ptr.getRefData().getPosition();
+            const osg::Vec3d place(position.pos[0], position.pos[1], position.pos[2]);
+            const double distance = (place - eye).length();
+            if (distance > 5000.0)
+                return;
+            places[ptr.getBase()] = { place, position.rot[2] };
+            const auto before = mMoverPlaces.find(ptr.getBase());
+            if (before == mMoverPlaces.end())
+                return;
+            SteadyPicture::Mover mover;
+            mover.mPlace = place;
+            mover.mMove = place - before->second.first;
+            mover.mTurn = position.rot[2] - before->second.second;
+            if (mover.mMove.length2() < 0.0001 && std::abs(mover.mTurn) < 0.0005f)
+                return;
+            if (mover.mMove.length2() > 200.0 * 200.0)
+                return;
+            const osg::Vec3f half = MWBase::Environment::get().getWorld()->getHalfExtents(ptr);
+            mover.mRadius = std::max(std::max(half.x(), half.y()) * 1.5f, 42.f);
+            mover.mHeight = std::max(half.z() * 2.2f, 60.f);
+            found.emplace_back(distance, mover);
+        };
+        mObjects->forEach([&](const Animation& animation) { look(animation.getPtr()); });
+        if (mPlayerAnimation != nullptr)
+            look(mPlayerAnimation->getPtr());
+        mMoverPlaces = std::move(places);
+        std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (std::size_t i = 0; i < std::min(found.size(), SteadyPicture::sMostMovers); ++i)
+            moment.mMovers.push_back(found[i].second);
+
+        moment.mFresh = true;
+        mPostProcessor->setMoment(std::move(moment));
+    }
+
     void RenderingManager::updateProjectionMatrix()
     {
         if (mNearClip < 0.0f)
@@ -1507,10 +1592,9 @@ namespace MWRender
             unreversedProjectionMatrix.postMult(translation);
         }
 
-        // We always set the cameras projection matrix to the un-reversed variant for correct frustum culling.
-        mViewer->getCamera()->setProjectionMatrix(unreversedProjectionMatrix);
-
-        mPerViewUniformStateUpdater->setProjectionMatrix(projectionMatrix);
+        mProjection = projectionMatrix;
+        mUnreversedProjection = unreversedProjectionMatrix;
+        applyProjection(osg::Vec2f());
 
         mSharedUniformStateUpdater->setNear(mNearClip);
         mSharedUniformStateUpdater->setFar(mViewDistance);
@@ -1535,7 +1619,6 @@ namespace MWRender
 
         if (mPostProcessor)
         {
-            mPostProcessor->getStateUpdater()->setProjectionMatrix(mPerViewUniformStateUpdater->getProjectionMatrix());
             mPostProcessor->getStateUpdater()->setFov(fov);
         }
     }

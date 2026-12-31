@@ -85,6 +85,74 @@ namespace MWRender
             mBlink = true;
     }
 
+    void LivingFace::feel(float duration, const State& state)
+    {
+        std::array<float, Expressions::Count> wanted{};
+        float rate = 5.f;
+        if (!state.mAlive)
+        {
+            // Everything lets go
+            wanted[Expressions::Shut] = 0.92f;
+            wanted[Expressions::Open] = 0.22f;
+            rate = 3.f;
+        }
+        else
+        {
+            // Small things cross a face now and then, even when nothing happens
+            mPassingHold -= duration;
+            if (mPassingHold <= 0.f)
+            {
+                mPassing.fill(0.f);
+                if (Misc::Rng::rollClosedProbability() < 0.45f)
+                {
+                    constexpr Expressions::Shape small[]
+                        = { Expressions::Raised, Expressions::Smile, Expressions::Sad, Expressions::Anger };
+                    const int which = std::min(static_cast<int>(roll(0.f, 4.f)), 3);
+                    mPassing[small[which]] = roll(0.15f, which == 3 ? 0.3f : 0.45f);
+                    mPassingHold = roll(0.6f, 2.2f);
+                }
+                else
+                    mPassingHold = roll(1.5f, 6.f);
+            }
+            const float busy = std::max({ state.mAnger, state.mFear, state.mPain });
+            wanted = mPassing;
+            for (float& value : wanted)
+                value *= 1.f - std::min(busy * 1.5f, 1.f);
+
+            const float calm = 1.f - busy;
+            const float glad = std::max(state.mLiking, 0.f) * calm;
+            const float cross = std::max(-state.mLiking, 0.f) * calm;
+            const float anger = state.mAnger * (1.f - 0.6f * state.mPain) * (1.f - state.mFear);
+            wanted[Expressions::Smile] += glad * 0.8f;
+            wanted[Expressions::Raised] += glad * 0.15f + state.mFear * 0.95f;
+            wanted[Expressions::Anger] += anger + cross * 0.6f;
+            wanted[Expressions::Sad] += state.mFear * 0.55f + cross * 0.25f;
+            wanted[Expressions::Pain] += state.mPain;
+            // Wide eyes for fear, narrow ones for anger and pain
+            wanted[Expressions::Shut] += anger * 0.14f + state.mPain * 0.5f + glad * 0.08f - state.mFear * 0.24f;
+            wanted[Expressions::Open] += state.mPain * 0.3f + state.mFear * 0.22f;
+            wanted[Expressions::Wide] += state.mFear * 0.3f + anger * 0.25f;
+            rate = state.mPain > 0.3f ? 16.f : 6.f;
+
+            // Lips are never open in quite the same way: some sounds round them, others pull them wide
+            const float open = state.mSpeaking ? mMouth : 0.f;
+            if (open > 0.12f && mSyllable <= 0.12f)
+                mLips = roll(-1.f, 1.f);
+            mSyllable = open > 0.12f ? std::max(mSyllable - duration * 1.6f, open) : open;
+            if (mSyllable - open > 0.25f)
+                mSyllable = 0.f;
+            const float shape = std::min(open * 1.6f, 1.f);
+            wanted[Expressions::Round] += std::max(-mLips, 0.f) * shape * 0.9f;
+            wanted[Expressions::Wide] += std::max(mLips, 0.f) * shape * 0.8f;
+        }
+
+        for (std::size_t i = 0; i < wanted.size(); ++i)
+        {
+            const bool lips = i == Expressions::Round || i == Expressions::Wide;
+            mShown[i] = towards(mShown[i], std::clamp(wanted[i], -0.3f, 1.1f), lips ? 14.f : rate, duration);
+        }
+    }
+
     void LivingFace::update(float duration, const State& state)
     {
         if (duration <= 0.f)
@@ -95,6 +163,8 @@ namespace MWRender
         // The mouth opens quickly and closes a little slower, and small sounds move it too
         const float open = state.mSpeaking ? std::pow(std::clamp(state.mVoice, 0.f, 1.f), 0.75f) : 0.f;
         mMouth = towards(mMouth, open, open > mMouth ? 32.f : 17.f, duration);
+
+        feel(duration, state);
 
         if (!state.mAlive)
         {

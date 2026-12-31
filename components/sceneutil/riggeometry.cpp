@@ -224,6 +224,10 @@ namespace SceneUtil
             createCloth();
         if (mCloth && normalDst)
             hangCloth(*nv, *positionDst, normalDst, transform);
+        if (mSheet && normalDst && nv->getFrameStamp()
+            && nv->getDistanceToEyePoint(getBound().center(), false) < 4500.f)
+            mSheet->update(*positionDst, *normalDst, osg::computeLocalToWorld(nv->getNodePath(), true),
+                nv->getFrameStamp()->getSimulationTime());
 
         positionDst->dirty();
         if (normalDst)
@@ -243,6 +247,11 @@ namespace SceneUtil
         mClothTried = true;
         if (!Settings::game().mHangingCloth)
             return;
+        if (getName() == HangingSheet::sName)
+        {
+            mSheet = std::make_unique<HangingSheet>();
+            return;
+        }
         constexpr std::array<std::string_view, 4> names{ "bip01 l thigh", "bip01 l calf", "bip01 r thigh", "bip01 r calf" };
         std::array<osg::Vec3f, 4> joints;
         for (std::size_t i = 0; i < names.size(); ++i)

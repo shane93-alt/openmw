@@ -1572,6 +1572,13 @@ namespace MWWorld
         }
     }
 
+    bool World::isTalking() const
+    {
+        const MWBase::WindowManager& windows = *MWBase::Environment::get().getWindowManager();
+        return Settings::game().mLivingTalk && windows.containsMode(MWGui::GM_Dialogue)
+            && !windows.containsMode(MWGui::GM_MainMenu);
+    }
+
     void World::update(float duration, bool paused)
     {
         if (mGoToJail && !paused)
@@ -1595,6 +1602,9 @@ namespace MWWorld
         mPhysics->debugDraw();
 
         mWorldScene->update(duration);
+
+        if (paused && isTalking())
+            mRendering->animateConversation(duration);
 
         mRendering->update(duration, paused);
 

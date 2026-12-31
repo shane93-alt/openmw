@@ -896,6 +896,13 @@ namespace MWRender
         return pos.z() < mTop + height * waveOpen(osg::Vec2f(pos.x(), pos.y()), time) * waveRoom(depth);
     }
 
+    float Water::getLift(const osg::Vec3f& pos, double time) const
+    {
+        const float depth = mGroundHeight ? mTop - mGroundHeight(pos) : 2000.f;
+        const float room = std::max(waveRoom(depth), std::clamp((depth - 30.f) / 500.f, 0.f, 0.3f));
+        return getWaveHeight() * waveOpen(osg::Vec2f(pos.x(), pos.y()), time) * room;
+    }
+
     osg::Vec3f Water::getSceneNodeCoordinates(int gridX, int gridY)
     {
         return osg::Vec3f(static_cast<float>(gridX * Constants::CellSizeInUnits + (Constants::CellSizeInUnits / 2)),

@@ -113,6 +113,10 @@ namespace MWRender
         /// The same with the waves of this moment, for the eye of the viewer
         bool isUnderWaves(const osg::Vec3f& pos, double time) const;
 
+        /// How far the waves lift something that floats here, whatever little depth there is
+        float getLift(const osg::Vec3f& pos, double time) const;
+        bool hasSea() const { return mEnabled && mToggled && !mInterior; }
+
         /// @param wind from 0 to 1
         void setWind(float wind);
         void setGroundHeight(std::function<float(const osg::Vec3f&)> height) { mGroundHeight = std::move(height); }

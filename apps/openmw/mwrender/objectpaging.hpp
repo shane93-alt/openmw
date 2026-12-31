@@ -5,6 +5,10 @@
 #include <components/resource/resourcemanager.hpp>
 #include <components/terrain/quadtreeworld.hpp>
 
+#include <osg/BoundingBox>
+#include <osg/Quat>
+#include <osg/Vec2i>
+#include <vector>
 #include <mutex>
 
 namespace Resource
@@ -48,6 +52,20 @@ namespace MWRender
         void getPagedRefnums(const osg::Vec4i& activeGrid, std::vector<ESM::RefNum>& out);
 
     private:
+        /// Something that floats, and with it what stands on it
+        struct Boat
+        {
+            osg::Vec3f mPosition;
+            osg::Quat mFacing;
+            osg::BoundingBoxf mBox;
+        };
+
+        /// Boats in a cell of the old world. They move, and so can't be part of anything larger.
+        std::vector<Boat> getBoats(const osg::Vec2i& cell);
+
+        std::mutex mBoatsMutex;
+        std::map<std::pair<int, int>, std::vector<Boat>> mBoats;
+
         Resource::SceneManager* mSceneManager;
         bool mActiveGrid;
         bool mDebugBatches;

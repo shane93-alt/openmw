@@ -112,6 +112,7 @@ namespace SceneUtil
 
         // Skirts and robes
         std::unique_ptr<HangingCloth> mCloth;
+        std::unique_ptr<HangingSheet> mSheet;
         bool mClothTried{ false };
         // thigh and shin, left and right, among our own bones
         std::array<int, 4> mLegBones{ -1, -1, -1, -1 };

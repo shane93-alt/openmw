@@ -32,6 +32,8 @@
 #include "../mwworld/inventorystore.hpp"
 
 #include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/aisequence.hpp"
+#include "../mwmechanics/drawstate.hpp"
 #include "../mwmechanics/npcstats.hpp"
 #include "../mwmechanics/weapontype.hpp"
 
@@ -41,6 +43,7 @@
 #include "../mwbase/world.hpp"
 
 #include "actorutil.hpp"
+#include "expressions.hpp"
 #include "livingface.hpp"
 #include "postprocessor.hpp"
 #include "renderbin.hpp"
@@ -126,6 +129,8 @@ namespace MWRender
 
         /// Moves the mouth by this instead of by the voice alone
         void setMouth(float open) { mMouth = open; }
+
+        Expressions::Times getTimes() const { return { mTalkStart, mTalkStop, mBlinkStart, mBlinkStop }; }
 
         void blink()
         {
@@ -293,7 +298,10 @@ namespace MWRender
         mHeadAnimationTime = std::make_shared<HeadAnimationTime>(mPtr);
         mWeaponAnimationTime = std::make_shared<WeaponAnimationTime>(this);
         if (Settings::game().mBodyMotion && mViewMode == VM_Normal)
+        {
             mFace = std::make_unique<LivingFace>();
+            mExpressions = std::make_unique<Expressions>();
+        }
 
         for (size_t i = 0; i < ESM::PRT_Count; i++)
         {
@@ -864,6 +872,8 @@ namespace MWRender
                 }
                 SceneUtil::ForceControllerSourcesVisitor assignVisitor(std::move(src));
                 node->accept(assignVisitor);
+                if (mExpressions != nullptr)
+                    mExpressions->attach(*node, mHeadAnimationTime->getTimes());
             }
             else
             {
@@ -963,7 +973,42 @@ namespace MWRender
         state.mSpeaking = sound->sayActive(mPtr);
         if (state.mSpeaking)
             state.mVoice = sound->getSaySoundLoudness(mPtr) * 2.f;
+        // Pain comes at once and goes slowly. Those who are badly hurt keep some of it.
+        const float health = stats.getHealth().getCurrent();
+        const float most = std::max(stats.getHealth().getModified(), 1.f);
+        if (mLastHealth >= 0.f && health < mLastHealth - most * 0.015f)
+            mPainNow = std::min(mPainNow + 0.45f + (mLastHealth - health) / most * 2.f, 1.f);
+        mLastHealth = health;
+        mPainNow *= std::exp(-duration * 1.9f);
+        state.mPain = std::max(mPainNow, std::clamp((0.35f - health / most) * 1.6f, 0.f, 0.45f));
+        if (mPtr == player)
+            state.mAnger = stats.getDrawState() != MWMechanics::DrawState::Nothing ? 0.35f : 0.f;
+        else
+        {
+            const MWMechanics::AiSequence& mind = stats.getAiSequence();
+            if (mind.isFleeing())
+                state.mFear = 1.f;
+            else if (mind.isInCombat())
+                state.mAnger = 1.f;
+            // How they think of the one who stands before them
+            mLikingAge -= duration;
+            if (!state.mHasTarget)
+                mLiking = 0.f;
+            else if (mLikingAge <= 0.f)
+            {
+                mLikingAge = 0.7f;
+                const float liking = static_cast<float>(
+                    MWBase::Environment::get().getMechanicsManager()->getDerivedDisposition(mPtr));
+                mLiking = liking > 55.f ? std::min((liking - 55.f) / 35.f, 1.f)
+                                        : -std::clamp((40.f - liking) / 30.f, 0.f, 1.f);
+                if (toPlayer.length2() > 280.f * 280.f)
+                    mLiking *= 0.35f;
+            }
+            state.mLiking = mLiking;
+        }
         mFace->update(duration, state);
+        if (mExpressions != nullptr)
+            mExpressions->set(mFace->getExpression());
         mHeadAnimationTime->setMouth(mFace->getMouth());
         if (mFace->takeBlink())
             mHeadAnimationTime->blink();

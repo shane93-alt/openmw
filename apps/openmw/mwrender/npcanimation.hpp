@@ -27,6 +27,7 @@ namespace MWRender
 
     class RotateController;
     class HeadAnimationTime;
+    class Expressions;
     class LivingFace;
 
     class NpcAnimation : public ActorAnimation, public WeaponAnimation, public MWWorld::InventoryStoreListener
@@ -75,6 +76,11 @@ namespace MWRender
 
         std::shared_ptr<HeadAnimationTime> mHeadAnimationTime;
         std::unique_ptr<LivingFace> mFace;
+        std::unique_ptr<Expressions> mExpressions;
+        float mPainNow = 0.f;
+        float mLastHealth = -1.f;
+        float mLiking = 0.f;
+        float mLikingAge = 0.f;
         void updateFace(float duration);
         std::shared_ptr<WeaponAnimationTime> mWeaponAnimationTime;
 

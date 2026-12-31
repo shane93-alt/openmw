@@ -129,7 +129,7 @@ namespace MWRender
         if (!state.mAlive)
         {
             rest(0);
-            mStill = 0.f;
+            mStill = mWalk = 0.f;
             return;
         }
 
@@ -141,6 +141,9 @@ namespace MWRender
 
         const bool still = state.mStanding && mSpeed < 6.f && std::abs(yaw) < 0.6f;
         mStill = still ? std::min(mStill + duration / 0.35f, 1.f) : std::max(mStill - duration / 0.12f, 0.f);
+
+        const bool walking = state.mStanding && !still;
+        mWalk = walking ? std::min(mWalk + duration / 0.2f, 1.f) : std::max(mWalk - duration / 0.12f, 0.f);
 
         // Into the turn, forward when setting off and back when stopping
         const float fast = std::min(mSpeed / 250.f, 1.4f);
@@ -172,7 +175,9 @@ namespace MWRender
 
         if (!mHasLegs)
             return;
-        if (ease <= 0.f || !state.mNear)
+        // Between standing and walking the feet never let go of the ground
+        const float follow = std::min(ease + mWalk, 1.f);
+        if (follow <= 0.f || !state.mNear)
         {
             rest(ThighL);
             mBones[Pelvis]->mOffset = osg::Vec3f();
@@ -183,11 +188,11 @@ namespace MWRender
         }
         const osg::Vec3f sway(
             across * 1.5f, std::sin(slow * 0.61f + 0.7f) * 0.5f * ease, -std::abs(across) * 0.35f * ease);
-        updateLegs(duration, state, ground, sway);
+        updateLegs(duration, state, ground, sway, follow);
     }
 
     void BodyMotion::updateLegs(
-        float duration, const State& state, const GroundFinder& ground, const osg::Vec3f& sway)
+        float duration, const State& state, const GroundFinder& ground, const osg::Vec3f& sway, float ease)
     {
         for (int i = ThighL; i < Count; ++i)
             if (!mBones[i]->mSeen)
@@ -201,7 +206,6 @@ namespace MWRender
         const float scale = std::max(static_cast<float>(toWorld.getScale().z()), 0.01f);
         const osg::Matrixf hips = osg::computeLocalToWorld(hipPaths[0]);
         const osg::Quat facing = toWorld.getRotate();
-        const float ease = mStill * mStill * (3.f - 2.f * mStill);
 
         // As the animation has it, without what was added last time
         osg::Vec3f hip[2], knee[2], ankle[2];
@@ -219,7 +223,9 @@ namespace MWRender
 
         // Kneeling, sitting, one leg in the air: leave that alone
         const float height = std::min(hip[0].z(), hip[1].z());
-        const bool planted = height > 10.f && ankle[0].z() < height * 0.32f && ankle[1].z() < height * 0.32f
+        const bool walking = mWalk > 0.f;
+        const float raised = walking ? 0.75f : 0.32f;
+        const bool planted = height > 10.f && ankle[0].z() < height * raised && ankle[1].z() < height * raised
             && ankle[0].z() > -height * 0.1f && ankle[1].z() > -height * 0.1f;
 
         const float most = height * scale * 0.30f;
@@ -237,13 +243,19 @@ namespace MWRender
             if (normal.z() < 0.6f)
                 normal.set(0.f, 0.f, 1.f);
             Leg& leg = mLegs[side];
-            leg.mLift = towards(leg.mLift, lift, 11.f, duration);
+            leg.mLift = towards(leg.mLift, lift, walking ? 19.f : 11.f, duration);
+            // A foot in the air hangs as the walk has it
+            if (walking)
+            {
+                const float down = 1.f - std::clamp((ankle[side].z() / height - 0.14f) / 0.18f, 0.f, 1.f);
+                normal = normal * down + osg::Vec3f(0.f, 0.f, 1.f - down);
+            }
             leg.mNormal = leg.mNormal * 0.8f + (facing.inverse() * osg::Vec3d(normal)) * 0.2f;
             leg.mNormal.normalize();
             lowest = std::min(lowest, lift);
         }
         // The hips come down until the lower foot reaches the ground
-        mDrop = towards(mDrop, lowest, 9.f, duration);
+        mDrop = towards(mDrop, walking ? lowest * 0.75f : lowest, walking ? 14.f : 9.f, duration);
         const osg::Vec3f offset = (planted ? sway : osg::Vec3f()) + osg::Vec3f(0.f, 0.f, mDrop * ease);
 
         for (int side = 0; side < 2; ++side)

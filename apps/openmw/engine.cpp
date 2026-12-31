@@ -1314,6 +1314,8 @@ void OMW::Engine::go()
             timeManager.setSimulationTime(timeManager.getSimulationTime() + dt);
             timeManager.setRenderingSimulationTime(timeManager.getRenderingSimulationTime() + dt);
         }
+        else if (mStateManager->getState() == MWBase::StateManager::State_Running && mWorld->isTalking())
+            timeManager.setRenderingSimulationTime(timeManager.getRenderingSimulationTime() + dt);
 
         if (stats)
         {

@@ -87,7 +87,8 @@ namespace MWRender
             osg::Vec3f mNormal{ 0.f, 0.f, 1.f };
         };
 
-        void updateLegs(float duration, const State& state, const GroundFinder& ground, const osg::Vec3f& sway);
+        void updateLegs(float duration, const State& state, const GroundFinder& ground, const osg::Vec3f& sway,
+            float follow);
         void rest(int first);
 
         osg::Node* mRoot = nullptr;
@@ -98,6 +99,8 @@ namespace MWRender
         float mTime;
         float mEffort = 0.f;
         float mStill = 0.f;
+        /// How much the feet follow the ground while they walk
+        float mWalk = 0.f;
         float mLean = 0.f;
         float mPitch = 0.f;
         float mDrop = 0.f;

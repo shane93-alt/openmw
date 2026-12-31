@@ -1,12 +1,15 @@
 #ifndef OPENMW_MWRENDER_LIVINGFACE_H
 #define OPENMW_MWRENDER_LIVINGFACE_H
 
+#include <array>
 #include <memory>
 
 #include <osg/Callback>
 #include <osg/Vec3f>
 #include <osg/Vec4f>
 #include <osg/ref_ptr>
+
+#include "expressions.hpp"
 
 namespace MWRender
 {
@@ -26,6 +29,13 @@ namespace MWRender
             float mVoice = 0.f;
             bool mSpeaking = false;
             bool mAlive = true;
+
+            /// What they feel, each from 0 to 1
+            float mAnger = 0.f;
+            float mFear = 0.f;
+            float mPain = 0.f;
+            /// From -1, can't stand the one in front of them, to 1
+            float mLiking = 0.f;
         };
 
         LivingFace();
@@ -42,11 +52,15 @@ namespace MWRender
         /// How far the mouth is open, 0 to 1
         float getMouth() const { return mMouth; }
 
+        /// What the face does besides talking and blinking
+        const std::array<float, Expressions::Count>& getExpression() const { return mShown; }
+
         /// True once whenever the eyes move so far that people blink
         bool takeBlink();
 
     private:
         void choose(const State& state);
+        void feel(float duration, const State& state);
 
         std::shared_ptr<osg::Vec4f> mGaze;
         osg::Vec3f mDirection;
@@ -64,6 +78,11 @@ namespace MWRender
         float mMouth = 0.f;
         float mStress = 0.f;
         float mNod = 0.f;
+        std::array<float, Expressions::Count> mShown{};
+        std::array<float, Expressions::Count> mPassing{};
+        float mPassingHold = 0.f;
+        float mSyllable = 0.f;
+        float mLips = 0.f;
     };
 }
 

@@ -221,6 +221,14 @@ namespace NifOsg
 
         void operator()(SceneUtil::MorphGeometry*, osg::NodeVisitor*);
 
+        /// How much of a target there is at this time
+        float getWeightAt(std::size_t target, float time) const
+        {
+            if (target >= mKeyFrames.size() || mKeyFrames[target].empty())
+                return 0.f;
+            return mKeyFrames[target].interpKey(time) * (target < mWeights.size() ? mWeights[target] : 1.f);
+        }
+
     private:
         std::vector<FloatInterpolator> mKeyFrames;
         std::vector<float> mWeights;

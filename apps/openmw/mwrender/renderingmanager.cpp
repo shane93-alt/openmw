@@ -35,6 +35,7 @@
 #include <components/settings/values.hpp>
 
 #include <components/sceneutil/cullsafeboundsvisitor.hpp>
+#include <components/sceneutil/hangingcloth.hpp>
 #include <components/sceneutil/depth.hpp>
 #include <components/sceneutil/bouncelight.hpp>
 #include <components/sceneutil/farshadows.hpp>
@@ -97,6 +98,7 @@
 #include "terrainstorage.hpp"
 #include "util.hpp"
 #include "vismask.hpp"
+#include "ridewaves.hpp"
 #include "water.hpp"
 
 namespace
@@ -425,6 +427,7 @@ namespace MWRender
         // water goes after terrain for correct waterculling order
         mWater = std::make_unique<Water>(
             sceneRoot->getParent(0), sceneRoot, mResourceSystem, mViewer->getIncrementalCompileOperation());
+        mRideWaves = std::make_unique<RideWaves>();
         mWater->setGroundHeight([this](const osg::Vec3f& position) { return mTerrain->getHeightAt(position); });
         mPostProcessor->setupTransparentBin(mWater.get());
 
@@ -1012,6 +1015,10 @@ namespace MWRender
             mUpdateProjectionMatrix = false;
             updateProjectionMatrix();
         }
+        updateRideWaves(dt);
+        // Cloth is heavy: a breeze only stirs it
+        const float wind = mWater->hasSea() ? std::clamp(mSky->getBaseWindSpeed(), 0.f, 1.f) : 0.f;
+        SceneUtil::setClothWind(osg::Vec3f(0.53f, -0.848f, 0.f) * (40.f + 620.f * wind) * (mWater->hasSea() ? 1.f : 0.f));
         mCamera->update(dt, paused);
         updateSteadyPicture();
         mGroundMap->update(mCamera->getPosition(), mGroundEnabled);
@@ -1869,6 +1876,44 @@ namespace MWRender
     {
         const osg::FrameStamp* stamp = mViewer->getFrameStamp();
         return mWater->isUnderWaves(position, stamp != nullptr ? stamp->getSimulationTime() : 0.0);
+    }
+
+    void RenderingManager::updateRideWaves(float dt)
+    {
+        const osg::FrameStamp* stamp = mViewer->getFrameStamp();
+        if (!Settings::game().mBoatsRock || stamp == nullptr || mPlayerAnimation == nullptr || !mWater->hasSea())
+        {
+            mRideWaves->clear();
+            return;
+        }
+        const double time = stamp->getSimulationTime();
+        // Nothing moves while time stands still
+        if (time == mRideTime)
+            return;
+        dt = static_cast<float>(std::clamp(time - mRideTime, 0.0, 0.2));
+        mRideTime = time;
+        const MWWorld::Ptr player = mPlayerAnimation->getPtr();
+        mRideWaves->update(
+            dt, time, player.getRefData().getPosition().asVec3(), *mObjects, player, mWater->getHeight(),
+            mWater->getWaveHeight(), [&](const osg::Vec3f& position) { return mWater->getLift(position, time); },
+            [&](const osg::Vec3f& position) { return mTerrain->getHeightAt(position); });
+    }
+
+    void RenderingManager::animateConversation(float dt)
+    {
+        const osg::Vec3f viewer = mPlayerAnimation->getPtr().getRefData().getPosition().asVec3();
+        mObjects->forEach([&](Animation& animation) {
+            const MWWorld::Ptr ptr = animation.getPtr();
+            if (ptr.isEmpty() || !ptr.getClass().isNpc()
+                || (ptr.getRefData().getPosition().asVec3() - viewer).length2() > 2000.f * 2000.f)
+                return;
+            // Only those who stand about: a walk would lead nowhere
+            constexpr std::string_view idles[] = { "idle", "idle2", "idle3", "idle4", "idle5", "idle6", "idle7", "idle8",
+                "idle9" };
+            if (std::any_of(std::begin(idles), std::end(idles),
+                    [&](std::string_view group) { return animation.isPlaying(group); }))
+                animation.runAnimation(dt);
+        });
     }
 
     void RenderingManager::setWind(float wind)

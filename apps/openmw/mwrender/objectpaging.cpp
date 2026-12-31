@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include <osg/ComputeBoundsVisitor>
 #include <osg/LOD>
 #include <osg/MatrixTransform>
 #include <osg/Sequence>
@@ -50,6 +51,7 @@
 #include "apps/openmw/mwclass/esm4base.hpp"
 #include "apps/openmw/mwworld/esmstore.hpp"
 
+#include "ridewaves.hpp"
 #include "vismask.hpp"
 
 namespace MWRender
@@ -605,6 +607,37 @@ namespace MWRender
         }
     }
 
+    std::vector<ObjectPaging::Boat> ObjectPaging::getBoats(const osg::Vec2i& cell)
+    {
+        const std::pair<int, int> key(cell.x(), cell.y());
+        {
+            std::lock_guard<std::mutex> lock(mBoatsMutex);
+            if (const auto found = mBoats.find(key); found != mBoats.end())
+                return found->second;
+        }
+        std::vector<Boat> boats;
+        const MWWorld::ESMStore& store = MWBase::Environment::get().getWorld()->getStore();
+        for (const auto& [refNum, ref] : collectESM3References(1.f, cell, store))
+        {
+            const VFS::Path::Normalized model = getModel(store.findStatic(ref.mRefId), ref.mRefId, store);
+            if (model.empty() || !isBoat(model.value()))
+                continue;
+            osg::ref_ptr<const osg::Node> node
+                = mSceneManager->getTemplate(Misc::ResourceHelpers::correctMeshPath(model), false);
+            osg::ComputeBoundsVisitor bounds;
+            bounds.setTraversalMask(~(Mask_ParticleSystem | Mask_Effect | Mask_UpdateVisitor));
+            // const-trickery required because there is no const version of NodeVisitor
+            const_cast<osg::Node*>(node.get())->accept(bounds);
+            const osg::BoundingBox& box = bounds.getBoundingBox();
+            boats.push_back(Boat{ ref.mPosition,
+                osg::Quat(ref.mRotation.z(), osg::Vec3f(0, 0, -1)) * osg::Quat(ref.mRotation.y(), osg::Vec3f(0, -1, 0))
+                    * osg::Quat(ref.mRotation.x(), osg::Vec3f(-1, 0, 0)),
+                osg::BoundingBoxf(box._min * ref.mScale, box._max * ref.mScale) });
+        }
+        std::lock_guard<std::mutex> lock(mBoatsMutex);
+        return mBoats.insert_or_assign(key, std::move(boats)).first->second;
+    }
+
     osg::ref_ptr<osg::Node> ObjectPaging::createChunk(float size, const osg::Vec2f& center, bool activeGrid,
         const osg::Vec3f& viewPoint, bool compile, unsigned char lod)
     {
@@ -638,6 +671,14 @@ namespace MWRender
                 std::erase_if(refs, [&](const auto& ref) { return blacklist.contains(ref.first); });
             }
         }
+
+        // Boats, their doors and what lies on their decks move with the waves near the player
+        std::vector<Boat> boats;
+        if (activeGrid && mWorldspace == ESM::Cell::sDefaultWorldspaceId && !refs.empty())
+            for (int x = startCell.x() - 1; x <= startCell.x() + std::max(static_cast<int>(size), 1); ++x)
+                for (int y = startCell.y() - 1; y <= startCell.y() + std::max(static_cast<int>(size), 1); ++y)
+                    for (Boat& boat : getBoats(osg::Vec2i(x, y)))
+                        boats.push_back(std::move(boat));
 
         const osg::Vec2f minBound = (center - osg::Vec2f(size / 2.f, size / 2.f));
         const osg::Vec2f maxBound = (center + osg::Vec2f(size / 2.f, size / 2.f));
@@ -702,6 +743,13 @@ namespace MWRender
             if (model.empty())
                 continue;
             model = Misc::ResourceHelpers::correctMeshPath(model);
+
+            if (!boats.empty()
+                && (isBoat(model.value())
+                    || std::any_of(boats.begin(), boats.end(), [&](const Boat& boat) {
+                           return isAboard(boat.mBox, boat.mFacing.inverse() * (ref.mPosition - boat.mPosition));
+                       })))
+                continue;
 
             if (activeGrid && type != ESM::REC_STAT && type != ESM::REC_STAT4)
             {

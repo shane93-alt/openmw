@@ -35,6 +35,31 @@ namespace SceneUtil
         }
     }
 
+    namespace
+    {
+        osg::Vec3f sWind;
+    }
+
+    void setClothWind(const osg::Vec3f& wind)
+    {
+        sWind = wind;
+    }
+
+    osg::Vec3f getClothWind(const osg::Vec3f& place, double time)
+    {
+        if (sWind.length2() <= 0.f)
+            return osg::Vec3f();
+        // Gusts travel with the wind and never come twice the same way
+        const float t = static_cast<float>(std::fmod(time, 20000.0));
+        const float along = (place.x() * 0.53f - place.y() * 0.848f) / 700.f;
+        const float gust = 0.52f + 0.30f * std::sin(t * 0.83f - along) + 0.18f * std::sin(t * 1.9f - along * 2.3f + 1.7f)
+            + 0.12f * std::sin(t * 4.7f - along * 4.1f + place.x() * 0.011f);
+        const float turn = 0.35f * std::sin(t * 0.47f + place.y() / 900.f) + 0.2f * std::sin(t * 1.31f + place.x() / 400.f);
+        const osg::Vec3f side(-sWind.y(), sWind.x(), 0.f);
+        return (sWind + side * turn + osg::Vec3f(0, 0, sWind.length() * 0.12f * std::sin(t * 2.3f + place.x() * 0.02f)))
+            * std::max(gust, 0.05f);
+    }
+
     osg::Vec3f HangingCloth::slope(const Net& net, int around, int down)
     {
         const osg::Vec3f side = net[at(around + 1, down)] - net[at(around - 1, down)];
@@ -198,6 +223,7 @@ namespace SceneUtil
         }
         mLastTime = time;
 
+        const osg::Vec3f wind = getClothWind(wanted[0], time) * (size * sStep * sStep);
         const int steps = jumped ? 12 : std::clamp(static_cast<int>(std::lround(passed / sStep)), 0, 4);
         const auto bones = bonesOf(world);
         for (int step = 0; step < steps; ++step)
@@ -215,7 +241,7 @@ namespace SceneUtil
                     if (const float length = speed.length(); length > fastest)
                         speed *= fastest / length;
                     mBefore[point] = mNow[point];
-                    mNow[point] += speed + osg::Vec3f(0, 0, -sGravity * size * sStep * sStep);
+                    mNow[point] += speed + wind + osg::Vec3f(0, 0, -sGravity * size * sStep * sStep);
                     mNow[point] = mNow[point] * (1.f - hold) + wanted[point] * hold;
                 }
             }
@@ -311,6 +337,126 @@ namespace SceneUtil
                 // the inside of the cloth turns the other way
                 normal += turn * (follower.mFree * (normal * outside[follower.mPoints[0]] < 0.f ? -1.f : 1.f));
                 normal.normalize();
+            }
+        }
+    }
+
+    void HangingSheet::update(osg::Vec3Array& positions, osg::Vec3Array& normals, const osg::Matrixf& toWorld, double time)
+    {
+        if (positions.size() != 2 * sPoints || normals.size() != positions.size())
+            return;
+        const auto at = [](int across, int down) { return down * sAcross + across; };
+        Net wanted;
+        for (int point = 0; point < sPoints; ++point)
+            wanted[point] = toWorld.preMult(positions[point]);
+
+        const float size = osg::Matrixf::transform3x3(osg::Vec3f(0, 0, 1), toWorld).length();
+        const double passed = time - mLastTime;
+        const bool jumped = mLastTime < 0.0 || passed < 0.0 || passed > 0.5
+            || (wanted[0] - mNow[0]).length2() > 200.f * 200.f;
+        if (jumped)
+        {
+            mNow = wanted;
+            mBefore = wanted;
+            mWide = (wanted[at(1, 0)] - wanted[0]).length();
+            // The bones of a banner may be bent already. The longest thread is the straight one.
+            mHigh = 0.f;
+            for (int d = 1; d < sDown; ++d)
+                mHigh = std::max(mHigh, (wanted[at(0, d)] - wanted[at(0, d - 1)]).length());
+        }
+        mLastTime = time;
+        if (mWide <= 0.f || mHigh <= 0.f)
+            return;
+
+        const float bend = 2.f * mHigh;
+        const float slant = std::sqrt(mWide * mWide + mHigh * mHigh);
+        const auto pull = [&](int a, int b, float length, float most, bool fixed) {
+            const osg::Vec3f way = mNow[b] - mNow[a];
+            const float now = way.length();
+            if (now < 1e-4f)
+                return;
+            const osg::Vec3f wrong = way * ((now - length) / now * most);
+            if (fixed)
+                mNow[b] -= wrong;
+            else
+            {
+                mNow[a] += wrong * 0.5f;
+                mNow[b] -= wrong * 0.5f;
+            }
+        };
+
+        const int steps = jumped ? 30 : std::clamp(static_cast<int>(std::lround(passed / sStep)), 0, 5);
+        for (int step = 0; step < steps; ++step)
+        {
+            const double now = time - (steps - 1 - step) * sStep;
+            for (int d = 1; d < sDown; ++d)
+            {
+                for (int a = 0; a < sAcross; ++a)
+                {
+                    const int point = at(a, d);
+                    osg::Vec3f speed = (mNow[point] - mBefore[point]) * 0.985f;
+                    if (const float length = speed.length(); length > mHigh * 1.5f)
+                        speed *= mHigh * 1.5f / length;
+                    // Wind only pushes against what faces it
+                    const int a0 = std::max(a - 1, 0);
+                    const int a1 = std::min(a + 1, sAcross - 1);
+                    const int d1 = std::min(d + 1, sDown - 1);
+                    osg::Vec3f face = (mNow[at(a1, d)] - mNow[at(a0, d)]) ^ (mNow[at(a, d1)] - mNow[at(a, d - 1)]);
+                    face.normalize();
+                    const osg::Vec3f wind = getClothWind(mNow[point] * 6.f, now) * 1.5f;
+                    const osg::Vec3f push = face * (wind * face) + wind * 0.18f;
+                    mBefore[point] = mNow[point];
+                    mNow[point] += speed + (push + osg::Vec3f(0, 0, -sGravity)) * (size * sStep * sStep);
+                    // A little of what the animation wants: it knows where the wall is
+                    mNow[point] = mNow[point] * 0.996f + wanted[point] * 0.004f;
+                }
+            }
+            for (int a = 0; a < sAcross; ++a)
+                mNow[at(a, 0)] = mBefore[at(a, 0)] = wanted[at(a, 0)];
+            for (int round = 0; round < 8; ++round)
+            {
+                for (int d = 1; d < sDown; ++d)
+                {
+                    for (int a = 0; a < sAcross; ++a)
+                    {
+                        pull(at(a, d - 1), at(a, d), mHigh, 1.f, d == 1);
+                        if (a > 0)
+                        {
+                            pull(at(a - 1, d), at(a, d), mWide, 1.f, false);
+                            pull(at(a - 1, d - 1), at(a, d), slant, 0.4f, d == 1);
+                            pull(at(a, d - 1), at(a - 1, d), slant, 0.4f, d == 1);
+                        }
+                        if (d > 1)
+                            pull(at(a, d - 2), at(a, d), bend, 0.10f, d == 2);
+                        if (a > 1)
+                            pull(at(a - 2, d), at(a, d), 2.f * mWide, 0.16f, false);
+                    }
+                }
+            }
+        }
+
+        if (!std::isfinite(mNow[sPoints - 1].x() + mNow[sPoints / 2].z()))
+        {
+            mLastTime = -1.0;
+            return;
+        }
+        const osg::Matrixf back = osg::Matrixf::inverse(toWorld);
+        for (int d = 0; d < sDown; ++d)
+        {
+            for (int a = 0; a < sAcross; ++a)
+            {
+                const int point = at(a, d);
+                osg::Vec3f face = (mNow[at(std::min(a + 1, sAcross - 1), d)] - mNow[at(std::max(a - 1, 0), d)])
+                    ^ (mNow[at(a, std::min(d + 1, sDown - 1))] - mNow[at(a, std::max(d - 1, 0))]);
+                face = osg::Matrixf::transform3x3(face, back);
+                face.normalize();
+                if (face * normals[point] < 0.f && d == 0)
+                    face = -face;
+                else if (d > 0 && face * normals[at(a, d - 1)] < 0.f)
+                    face = -face;
+                positions[point] = positions[point + sPoints] = back.preMult(mNow[point]);
+                normals[point] = face;
+                normals[point + sPoints] = -face;
             }
         }
     }

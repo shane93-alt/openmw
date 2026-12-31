@@ -4,6 +4,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -13,6 +14,10 @@
 
 namespace SceneUtil
 {
+    /// The wind of this moment, in units per second squared for cloth. Nothing indoors.
+    void setClothWind(const osg::Vec3f& wind);
+    osg::Vec3f getClothWind(const osg::Vec3f& place, double time);
+
     /// @brief Skirts and robes that hang and swing instead of being stretched along with the legs.
     /// @par A net of points is laid around the part that hangs free. The bones say where it would like to be; weight,
     /// momentum, the threads between the points and the legs inside decide where it is. The mesh follows the net.
@@ -67,6 +72,30 @@ namespace SceneUtil
 
         Net mNow{};
         Net mBefore{};
+        double mLastTime = -1.0;
+    };
+
+    /// @brief A banner: a net of cloth that hangs from its upper edge.
+    class HangingSheet
+    {
+    public:
+        static constexpr int sAcross = 11;
+        static constexpr int sDown = 17;
+        static constexpr int sPoints = sAcross * sDown;
+        /// What a model calls a sheet it wants to be hung. The points come row by row from the top, first those of the
+        /// front and then those of the back.
+        static constexpr std::string_view sName = "Hanging Sheet";
+
+        /// @param positions,normals as the bones have placed them; changed to how the cloth falls
+        void update(osg::Vec3Array& positions, osg::Vec3Array& normals, const osg::Matrixf& toWorld, double time);
+
+    private:
+        using Net = std::array<osg::Vec3f, sPoints>;
+
+        Net mNow{};
+        Net mBefore{};
+        float mWide = 0.f;
+        float mHigh = 0.f;
         double mLastTime = -1.0;
     };
 }

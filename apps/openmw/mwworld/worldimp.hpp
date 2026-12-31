@@ -421,6 +421,9 @@ namespace MWWorld
         ///< \return Resulting mode
 
         void update(float duration, bool paused);
+
+        /// Time stands still, but only because somebody talks to the player
+        bool isTalking() const;
         void updatePhysics(float duration, bool paused, Misc::FrameClock::time_point statsEpoch,
             unsigned int frameNumber, Misc::FrameStats& stats);
 

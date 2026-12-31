@@ -102,6 +102,7 @@ namespace MWRender
     class NpcAnimation;
     class Pathgrid;
     class Camera;
+    class RideWaves;
     class Water;
     class TerrainStorage;
     class LandManager;
@@ -255,6 +256,10 @@ namespace MWRender
         /// The stronger the wind, the higher the waves
         void setWind(float wind);
 
+        /// While two people talk, time stands still for everything but the talk itself. Let people around go on
+        /// breathing.
+        void animateConversation(float dt);
+
         float getTerrainHeightAt(const osg::Vec3f& pos, ESM::RefId worldspace);
 
         // camera stuff
@@ -353,6 +358,9 @@ namespace MWRender
         std::unique_ptr<Pathgrid> mPathgrid;
         std::unique_ptr<Objects> mObjects;
         std::unique_ptr<Water> mWater;
+        std::unique_ptr<RideWaves> mRideWaves;
+        void updateRideWaves(float dt);
+        double mRideTime = 0.0;
         std::unordered_map<ESM::RefId, WorldspaceChunkMgr> mWorldspaceChunks;
         Terrain::World* mTerrain;
         std::unique_ptr<TerrainStorage> mTerrainStorage;

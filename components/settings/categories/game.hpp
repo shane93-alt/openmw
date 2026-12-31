@@ -41,6 +41,8 @@ namespace Settings
         SettingValue<bool> mUseAdditionalAnimSources{ mIndex, "Game", "use additional anim sources" };
         SettingValue<bool> mBodyMotion{ mIndex, "Game", "body motion" };
         SettingValue<bool> mBodiesFall{ mIndex, "Game", "bodies fall" };
+        SettingValue<bool> mBoatsRock{ mIndex, "Game", "boats rock" };
+        SettingValue<bool> mLivingTalk{ mIndex, "Game", "living conversations" };
         SettingValue<bool> mHangingCloth{ mIndex, "Game", "hanging cloth" };
         SettingValue<bool> mSmoothAnimTransitions{ mIndex, "Game", "smooth animation transitions" };
         SettingValue<bool> mBarterDispositionChangeIsPermanent{ mIndex, "Game",

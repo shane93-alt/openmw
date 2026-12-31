@@ -105,7 +105,8 @@ namespace MWRender
         /// Something of that element going on, around a place that moves
         /// @param half the size of the space it fills
         /// @param strength 1 for a hand that casts
-        void stream(Element element, const osg::Vec3f& colour, osg::Node* node, const osg::Vec3f& offset,
+        /// @return false if it only went on for longer
+        bool stream(Element element, const osg::Vec3f& colour, osg::Node* node, const osg::Vec3f& offset,
             const osg::Vec3f& half, float strength, float life, bool light);
 
         void update(float duration, unsigned int frame, const osg::Vec3f& viewer, const osg::Vec3f& light);

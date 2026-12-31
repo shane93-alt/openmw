@@ -1,6 +1,8 @@
 #ifndef OPENMW_MECHANICS_STRIKES_H
 #define OPENMW_MECHANICS_STRIKES_H
 
+#include <string_view>
+
 #include <osg/Vec3f>
 
 #include <components/esm3/effectlist.hpp>
@@ -44,6 +46,9 @@ namespace MWMechanics::Strikes
     bool flies(osg::Node* node, const ESM::EffectList& effects);
     bool explodes(const ESM::MagicEffect& effect, const osg::Vec3f& position, float radius);
     bool takes(const MWWorld::Ptr& target, const ESM::MagicEffect& effect, bool isNew);
+    /// The same for scripts, which only know the pictures
+    bool replaces(std::string_view model, std::string_view texture, const osg::Vec3f& position, float scale);
+    bool replacesOn(const MWWorld::Ptr& target, std::string_view model, std::string_view effectId);
     /// @}
 }
 

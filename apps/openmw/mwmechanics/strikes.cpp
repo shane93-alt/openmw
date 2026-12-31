@@ -12,8 +12,10 @@
 #include <components/esm3/loadmgef.hpp>
 #include <components/esm3/loadnpc.hpp>
 #include <components/esm3/loadskil.hpp>
+#include <components/esm3/loadstat.hpp>
 #include <components/esm3/loadweap.hpp>
 #include <components/misc/constants.hpp>
+#include <components/misc/resourcehelpers.hpp>
 #include <components/misc/rng.hpp>
 #include <components/misc/strings/algorithm.hpp>
 #include <components/misc/strings/lower.hpp>
@@ -522,23 +524,71 @@ namespace MWMechanics::Strikes
             return false;
         MWBase::World* const world = MWBase::Environment::get().getWorld();
         const osg::Vec3f half = world->getHalfExtents(target);
-        impacts->stream(element, getColour(effect), base, osg::Vec3f(0, 0, half.z()),
+        const bool isFresh = impacts->stream(element, getColour(effect), base, osg::Vec3f(0, 0, half.z()),
             osg::Vec3f(half.x() * 0.75f, half.y() * 0.75f, half.z() * 0.85f), std::clamp(half.z() / 50.f, 0.7f, 2.2f),
             isNew ? 1.5f : 0.5f, true);
         if (MWRender::Animation* const animation = world->getAnimation(target))
         {
             osg::Vec3f middle = target.getRefData().getPosition().asVec3();
             middle.z() += half.z() * 1.2f;
-            const float amount = isNew ? 0.55f : 0.02f;
+            const float amount = isNew && isFresh ? 0.55f : 0.02f;
             if (element == Element::Frost)
                 animation->stain(middle, osg::Vec4f(0, amount, 0, 1));
             else if (element == Element::Fire || element == Element::Shock)
                 animation->stain(middle, osg::Vec4f(0, 0, amount * (element == Element::Fire ? 1.f : 0.5f), 1));
-            if (isNew && Settings::game().mWeightInHits)
+            if (isNew && isFresh && Settings::game().mWeightInHits)
                 animation->struck(facing(target) * osg::Vec3d(0, -1, 0), 0.5f, 0.75f);
         }
-        if (isNew && target == getPlayer())
+        if (isNew && isFresh && target == getPlayer())
             kick(target, 0.03f, 0.f, 0.03f * (roll() < 0.5f ? 1.f : -1.f));
         return true;
+    }
+
+    namespace
+    {
+        VFS::Path::Normalized getStatic(const ESM::RefId& id, std::string_view otherwise)
+        {
+            const ESM::Static* const found
+                = MWBase::Environment::get().getESMStore()->get<ESM::Static>().search(id.empty() ? ESM::RefId::stringRefId(otherwise) : id);
+            return found != nullptr ? Misc::ResourceHelpers::correctMeshPath(found->mModel.getNormalized())
+                                    : VFS::Path::Normalized();
+        }
+    }
+
+    bool replaces(std::string_view model, std::string_view texture, const osg::Vec3f& position, float scale)
+    {
+        // There is better blood
+        if (model.find("bloodsplat") != std::string_view::npos)
+            return getImpacts() != nullptr;
+        if (!hasSpells() || getImpacts() == nullptr)
+            return false;
+        // Many spells share a picture. The one with the same particles as well fits best.
+        const ESM::MagicEffect* best = nullptr;
+        for (const ESM::MagicEffect& effect : MWBase::Environment::get().getESMStore()->get<ESM::MagicEffect>())
+        {
+            if (getStatic(effect.mArea, "VFX_DefaultArea").value() != model)
+                continue;
+            const bool same = Misc::StringUtils::ciEqual(effect.mParticle.getOriginal(), texture);
+            if (best == nullptr || same)
+                best = &effect;
+            if (same && getElement(effect) != Element::Arcane)
+                break;
+        }
+        if (best == nullptr)
+            return false;
+        // Twice the area in feet, or 1 for a spell without any
+        explodes(*best, position, scale > 1.f ? scale * 0.5f * Constants::UnitsPerFoot : 0.f);
+        return true;
+    }
+
+    bool replacesOn(const MWWorld::Ptr& target, std::string_view model, std::string_view effectId)
+    {
+        if (!hasSpells() || effectId.empty() || target.isEmpty())
+            return false;
+        for (const ESM::MagicEffect& effect : MWBase::Environment::get().getESMStore()->get<ESM::MagicEffect>())
+            if (Misc::StringUtils::ciEqual(effect.mId.getRefIdString(), effectId)
+                || Misc::StringUtils::ciEqual(effect.mId.serializeText(), effectId))
+                return getStatic(effect.mHit, "VFX_DefaultHit").value() == model && takes(target, effect, true);
+        return false;
     }
 }

@@ -9,8 +9,7 @@
 #include "../mwbase/world.hpp"
 
 #include "../mwmechanics/character.hpp"
-
-#include "../mwrender/renderingmanager.hpp"
+#include "../mwmechanics/strikes.hpp"
 
 #include "context.hpp"
 #include "luamanagerimp.hpp"
@@ -274,6 +273,10 @@ namespace MWLua
                         autoTransform = options->get_or("autoTransform", true), transform] {
                         MWRender::Animation* anim = getMutableAnimationOrThrow(object);
 
+                        if (!loop
+                            && MWMechanics::Strikes::replacesOn(
+                                object.ptr(), VFS::Path::Normalized(model).value(), effectId))
+                            return;
                         anim->addEffect(model, effectId, loop, boneName, particleTexture, useAmbientLight,
                             autoTransform, transform);
                     },
@@ -334,9 +337,7 @@ namespace MWLua
                       context.mLuaManager->addAction(
                           [model = VFS::Path::Normalized(model), texture = std::move(texture), worldPos, scale,
                               magicVfx, useAmbientLight, vfxId = std::move(vfxId), loop]() {
-                              // There is better blood now
-                              if (model.value().find("bloodsplat") != std::string::npos
-                                  && MWBase::Environment::get().getWorld()->getRenderingManager()->getImpacts() != nullptr)
+                              if (MWMechanics::Strikes::replaces(model.value(), texture, worldPos, scale))
                                   return;
                               MWBase::Environment::get().getWorld()->spawnEffect(
                                   model, texture, worldPos, scale, magicVfx, useAmbientLight, vfxId, loop);

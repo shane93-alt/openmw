@@ -70,8 +70,8 @@ void main()
         }
         float thick = clamp((0.5 - r) * 3.0, 0.0, 1.0);
         float dry = smoothstep(25.0, 140.0, age);
-        vec3 fresh = markColour.rgb * mix(1.25, 0.68, thick) + 0.012;
-        vec3 old = fresh * vec3(0.55, 0.62, 0.62) + vec3(0.05, 0.03, 0.02);
+        vec3 fresh = markColour.rgb * mix(2.0, 1.25, thick) + vec3(0.03, 0.02, 0.02);
+        vec3 old = fresh * vec3(0.52, 0.75, 0.75) + vec3(0.04, 0.03, 0.02);
         tint = mix(fresh, old, dry);
         // the rim dries darker
         tint *= 1.0 - 0.35 * smoothstep(0.30, 0.46, r) * body;

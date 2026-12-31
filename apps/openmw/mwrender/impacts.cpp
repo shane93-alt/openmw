@@ -663,17 +663,17 @@ namespace MWRender
         }
     }
 
-    void Impacts::stream(Element element, const osg::Vec3f& colour, osg::Node* node, const osg::Vec3f& offset,
+    bool Impacts::stream(Element element, const osg::Vec3f& colour, osg::Node* node, const osg::Vec3f& offset,
         const osg::Vec3f& half, float strength, float life, bool light)
     {
         if (node == nullptr || mStreams.size() >= 40)
-            return;
+            return false;
         // The same thing again only goes on for longer
         for (Stream& known : mStreams)
             if (known.mNode.get() == node && known.mElement == element && known.mLife < 1e5f && life < 1e5f)
             {
                 known.mLife = std::max(known.mLife, known.mAge + life);
-                return;
+                return false;
             }
         Stream stream;
         stream.mElement = element;
@@ -687,6 +687,7 @@ namespace MWRender
             stream.mFlash = flash(osg::Vec3f(0, 0, -1e6f), shine(element, colour) * (0.55f + 0.55f * strength),
                 170.f + 190.f * strength, 0.25f, element == Element::Shock ? 1.f : element == Element::Fire ? 0.45f : 0.1f, true);
         mStreams.push_back(stream);
+        return true;
     }
 
     void Impacts::update(float duration, unsigned int frame, const osg::Vec3f& viewer, const osg::Vec3f& light)

@@ -51,6 +51,7 @@
 #include <components/settings/values.hpp>
 
 #include "../mwbase/environment.hpp"
+#include "../mwbase/soundmanager.hpp"
 #include "../mwbase/luamanager.hpp"
 #include "../mwbase/world.hpp"
 #include "../mwworld/cellstore.hpp"
@@ -2053,6 +2054,12 @@ namespace MWRender
             && world->isOnGround(mPtr) && std::abs(mLegsYawRadians) < 0.02f && std::abs(mBodyPitchRadians) < 0.02f;
         const osg::Vec3f away = state.mPosition - world->getPlayerPtr().getRefData().getPosition().asVec3();
         state.mNear = away.length2() < 1600.f * 1600.f;
+        if (state.mNear && mPtr.getClass().isNpc() && MWBase::Environment::get().getSoundManager()->sayActive(mPtr))
+        {
+            const MWMechanics::DrawState hands = stats.getDrawState();
+            state.mTalking = hands == MWMechanics::DrawState::Nothing && !getCarriedLeftShown();
+            state.mVoice = std::min(MWBase::Environment::get().getSoundManager()->getSaySoundLoudness(mPtr) * 2.f, 1.f);
+        }
 
         const MWPhysics::RayCastingInterface* const rays = world->getRayCasting();
         mBodyMotion->update(duration, state,
@@ -2096,6 +2103,14 @@ namespace MWRender
     bool Animation::Stain::isClean() const
     {
         return mAmount == nullptr || std::max({ mAmount->x(), mAmount->y(), mAmount->z() }) <= 0.f;
+    }
+
+    void Animation::Stain::setPadded(bool padded)
+    {
+        if (padded && mAmount == nullptr)
+            mAmount = std::make_shared<osg::Vec4f>();
+        if (mAmount != nullptr)
+            mAmount->w() = padded ? 1.f : 0.f;
     }
 
     void Animation::Stain::add(const osg::Vec4f& amount)

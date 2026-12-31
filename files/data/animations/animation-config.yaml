@@ -8,6 +8,19 @@ blending_rules:
     to: "*"
     easing: "sineOut"
     duration: 0.25
+  # Weight takes a while to settle
+  - from: "*"
+    to: "idle*"
+    easing: "sineInOut"
+    duration: 0.42
+  - from: "*"
+    to: "walk*"
+    easing: "sineInOut"
+    duration: 0.32
+  - from: "*"
+    to: "turn*"
+    easing: "sineInOut"
+    duration: 0.3
   # From anything to sneaking
   - from: "*"
     to: "idlesneak*"

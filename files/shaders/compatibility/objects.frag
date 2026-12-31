@@ -520,6 +520,17 @@ vec2 screenCoords = gl_FragCoord.xy / screenRes;
     }
 #endif
 #if RM_MATERIAL && @diffuseMap
+    if (stain.w > 0.5)
+    {
+        // padded cloth below armour
+        vec2 rsSew = rmUV * 9.0; rsSew = vec2(rsSew.x + rsSew.y, rsSew.x - rsSew.y);
+        vec2 rsLine = abs(fract(rsSew) - 0.5);
+        float rsSeam = smoothstep(0.38, 0.5, max(rsLine.x, rsLine.y));
+        float rsWorn = rsBlotch(rmUV * 23.0) * 0.6 + rsBlotch(rmUV * 90.0) * 0.4;
+        gl_FragData[0].xyz = vec3(0.150, 0.118, 0.088) * (0.72 + 0.5 * rsWorn) * (1.0 - 0.55 * rsSeam);
+        rmM.skin = 0.0; rmM.metal = 0.0; rmM.weave = 0.75; rmM.smoothness = 0.12;
+        rmCavity = 1.0 - 0.4 * rsSeam;
+    }
     if (max(stain.x, max(stain.y, stain.z)) > 0.004)
     {
         vec2 rsAt = rmUV * 11.0 + 3.7;

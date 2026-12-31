@@ -127,10 +127,13 @@ namespace MWRender
             wanted[Expressions::Raised] += glad * 0.15f + state.mFear * 0.95f;
             wanted[Expressions::Anger] += anger + cross * 0.6f;
             wanted[Expressions::Sad] += state.mFear * 0.55f + cross * 0.25f;
-            wanted[Expressions::Pain] += state.mPain;
+            wanted[Expressions::Pain] += state.mPain * 1.25f;
+            // Brows go along with the words that matter
+            wanted[Expressions::Raised] += (state.mSpeaking ? mNod * 0.7f : 0.f) * calm;
             // Wide eyes for fear, narrow ones for anger and pain
-            wanted[Expressions::Shut] += anger * 0.14f + state.mPain * 0.5f + glad * 0.08f - state.mFear * 0.24f;
-            wanted[Expressions::Open] += state.mPain * 0.3f + state.mFear * 0.22f;
+            wanted[Expressions::Shut] += (anger * 0.14f + state.mPain * 0.6f + glad * 0.08f) * state.mEyeRoom
+                - state.mFear * 0.26f - (1.f - state.mEyeRoom) * 0.06f;
+            wanted[Expressions::Open] += state.mPain * 0.42f + state.mFear * 0.22f;
             wanted[Expressions::Wide] += state.mFear * 0.3f + anger * 0.25f;
             rate = state.mPain > 0.3f ? 16.f : 6.f;
 
@@ -149,7 +152,23 @@ namespace MWRender
         for (std::size_t i = 0; i < wanted.size(); ++i)
         {
             const bool lips = i == Expressions::Round || i == Expressions::Wide;
-            mShown[i] = towards(mShown[i], std::clamp(wanted[i], -0.3f, 1.1f), lips ? 14.f : rate, duration);
+            mShown[i] = towards(mShown[i], std::clamp(wanted[i], -0.3f, i == Expressions::Pain ? 1.4f : 1.1f), lips ? 14.f : rate, duration);
+        }
+
+        if (state.mAlive && state.mSpeaking)
+        {
+            mTalkBlink -= duration;
+            constexpr float length = 0.17f;
+            if (mTalkBlink < 0.f)
+            {
+                const float t = -mTalkBlink / length;
+                if (t >= 1.f)
+                    mTalkBlink = roll(1.4f, 4.5f);
+                else
+                    // Down fast, up slower
+                    mShown[Expressions::Shut] = std::max(
+                        mShown[Expressions::Shut], t < 0.35f ? t / 0.35f : std::min((1.f - t) / 0.45f, 1.f));
+            }
         }
     }
 
@@ -161,8 +180,18 @@ namespace MWRender
         mTime += duration;
 
         // The mouth opens quickly and closes a little slower, and small sounds move it too
-        const float open = state.mSpeaking ? std::pow(std::clamp(state.mVoice, 0.f, 1.f), 0.75f) : 0.f;
-        mMouth = towards(mMouth, open, open > mMouth ? 32.f : 17.f, duration);
+        // Every voice is recorded at a loudness of its own. What counts is how loud a sound is next to the others, or the
+        // mouth of a loud one would hang open all the time and the mouth of a quiet one would never open.
+        float open = 0.f;
+        if (state.mSpeaking)
+        {
+            mLoudest = std::max({ mLoudest * std::exp(-duration * 0.35f), state.mVoice, 0.12f });
+            const float part = std::clamp((state.mVoice / mLoudest - 0.14f) / 0.80f, 0.f, 1.f);
+            open = std::pow(part, 0.85f) * std::min(0.62f + 0.38f * mLoudest, 1.f);
+        }
+        else
+            mLoudest = 0.f;
+        mMouth = towards(mMouth, open, open > mMouth ? 34.f : 24.f, duration);
 
         feel(duration, state);
 

@@ -51,6 +51,10 @@ namespace MWRender
             bool mStanding = true;
             /// Close enough for anyone to notice where the feet are
             bool mNear = false;
+            /// Says something, and has nothing in the hands
+            bool mTalking = false;
+            /// How loudly, 0 to 1
+            float mVoice = 0.f;
         };
 
         /// Height of the ground at a place and which way it faces. Returns false when there is none near.
@@ -83,6 +87,12 @@ namespace MWRender
             ThighR,
             CalfR,
             FootR,
+            UpperArmL,
+            ForearmL,
+            HandL,
+            UpperArmR,
+            ForearmR,
+            HandR,
             Count
         };
 
@@ -95,6 +105,19 @@ namespace MWRender
         void updateLegs(float duration, const State& state, const GroundFinder& ground, const osg::Vec3f& sway,
             float follow);
         void rest(int first);
+        void updateHands(float duration, const State& state, float ease);
+
+        /// What an arm does while its owner talks
+        struct Gesture
+        {
+            float mAge = 0.f;
+            float mLength = 0.f;
+            float mRaise = 0.f;
+            float mBend = 0.f;
+            float mOut = 0.f;
+            float mTurn = 0.f;
+            float mBeat = 0.f;
+        };
 
         osg::Node* mRoot = nullptr;
         std::array<osg::ref_ptr<BoneMotion>, Count> mBones;
@@ -112,6 +135,10 @@ namespace MWRender
         float mSpeed = 0.f;
         osg::Vec3f mFlinch;
         osg::Vec3f mFlinchSpeed;
+        std::array<Gesture, 2> mGestures;
+        float mGestureWait = 0.4f;
+        float mTalk = 0.f;
+        float mVoiceNow = 0.f;
         std::array<Leg, 2> mLegs;
         osg::Vec3f mLastPosition;
         float mLastYaw = 0.f;

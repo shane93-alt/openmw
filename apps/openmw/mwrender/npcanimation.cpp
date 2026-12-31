@@ -711,6 +711,40 @@ namespace MWRender
             }
         }
 
+        // Nobody wears steel on bare skin: what shows between the pieces is the padded cloth below them
+        const auto isArmour = [&](std::initializer_list<int> slots) {
+            return std::any_of(slots.begin(), slots.end(), [&](int slot) {
+                const MWWorld::ConstContainerStoreIterator worn = inv.getSlot(slot);
+                return worn != inv.end() && worn->getType() == ESM::Armor::sRecordId;
+            });
+        };
+        const bool chest = isArmour({ MWWorld::InventoryStore::Slot_Cuirass });
+        const bool legs = isArmour({ MWWorld::InventoryStore::Slot_Greaves });
+        const bool boots = isArmour({ MWWorld::InventoryStore::Slot_Boots });
+        const bool left = isArmour({ MWWorld::InventoryStore::Slot_LeftPauldron });
+        const bool right = isArmour({ MWWorld::InventoryStore::Slot_RightPauldron });
+        const bool leftHand = isArmour({ MWWorld::InventoryStore::Slot_LeftGauntlet });
+        const bool rightHand = isArmour({ MWWorld::InventoryStore::Slot_RightGauntlet });
+        const auto pad = [&](ESM::PartReferenceType part, bool padded) {
+            Stain& stain = mPartStains[part];
+            stain.setPadded(padded && mPartslots[part] == -1 && !isWerewolf);
+            if (const PartHolder* const holder = mObjectParts[part].get(); holder != nullptr && stain.isPadded())
+                stain.show(holder->getNode().get());
+        };
+        pad(ESM::PRT_Cuirass, left && right);
+        pad(ESM::PRT_LUpperarm, left);
+        pad(ESM::PRT_RUpperarm, right);
+        pad(ESM::PRT_LForearm, left && leftHand);
+        pad(ESM::PRT_RForearm, right && rightHand);
+        pad(ESM::PRT_LWrist, left && leftHand);
+        pad(ESM::PRT_RWrist, right && rightHand);
+        pad(ESM::PRT_Groin, chest || legs);
+        for (const ESM::PartReferenceType part :
+            { ESM::PRT_LLeg, ESM::PRT_RLeg, ESM::PRT_LKnee, ESM::PRT_RKnee })
+            pad(part, legs);
+        pad(ESM::PRT_LAnkle, legs && boots);
+        pad(ESM::PRT_RAnkle, legs && boots);
+
         if (wasArrowAttached)
             attachArrow();
     }
@@ -860,7 +894,7 @@ namespace MWRender
         for (int i = 0; i < ESM::PRT_Count; ++i)
         {
             Stain& stain = mPartStains[i];
-            if (stain.isClean())
+            if (stain.isClean() && !stain.isPadded())
                 continue;
             if (wash < 0.f)
                 wash = getWash();
@@ -1098,7 +1132,7 @@ namespace MWRender
         if (mLastHealth >= 0.f && health < mLastHealth - most * 0.015f)
             mPainNow = std::min(mPainNow + 0.45f + (mLastHealth - health) / most * 2.f, 1.f);
         mLastHealth = health;
-        mPainNow *= std::exp(-duration * 1.9f);
+        mPainNow *= std::exp(-duration * 1.25f);
         state.mPain = std::max(mPainNow, std::clamp((0.35f - health / most) * 1.6f, 0.f, 0.45f));
         if (mPtr == player)
             state.mAnger = stats.getDrawState() != MWMechanics::DrawState::Nothing ? 0.35f : 0.f;
@@ -1125,6 +1159,8 @@ namespace MWRender
             }
             state.mLiking = mLiking;
         }
+        if (mExpressions != nullptr)
+            state.mEyeRoom = mExpressions->getEyeRoom();
         mFace->update(duration, state);
         if (mExpressions != nullptr)
             mExpressions->set(mFace->getExpression());

@@ -58,6 +58,8 @@ namespace MWRender
             float mEye = 0.f;
             float mEyes = 0.f;
             float mMouth = 0.f;
+            /// How far the lids have to go to close them
+            float mLids = 0.f;
         };
 
         /// Which target opens the mouth and which one closes the eyes
@@ -126,6 +128,7 @@ namespace MWRender
             }
             if (most < 0.05f || sum[0] <= 0.f || sum[1] <= 0.f)
                 return false;
+            marks.mLids = most;
             marks.mEye = 0.5f * (across[0] / sum[0] + across[1] / sum[1]);
             marks.mEyes = height / (sum[0] + sum[1]);
 
@@ -159,6 +162,12 @@ namespace MWRender
             return tall > 3.2f && tall < 6.8f && marks.mEye > 1.f && marks.mEye < 3.2f;
         }
 
+        /// Some eyes are narrow to begin with
+        float getRoom(const Marks& marks)
+        {
+            return smooth(0.07f, 0.19f, marks.mLids / std::max(marks.mEyes - marks.mMouth, 0.1f));
+        }
+
         constexpr std::size_t sMade = Expressions::Open;
 
         /// Worked out once for every kind of head and kept with it
@@ -177,6 +186,7 @@ namespace MWRender
             const float mouth = marks.mMouth;
             const float brows = marks.mEyes + 0.42f * d;
             const float corners = 0.8f * eye;
+            const float room = getRoom(marks);
 
             osg::ref_ptr<Shapes> shapes = new Shapes;
             for (osg::ref_ptr<osg::Vec3Array>& offsets : shapes->mOffsets)
@@ -197,8 +207,8 @@ namespace MWRender
                     return std::exp(-dx * dx - dz * dz) * front * d;
                 };
                 const float corner = around(corners, mouth, 0.30f, 0.26f) * off;
-                const float cheek = around(1.12f * eye, mouth + 0.52f * d, 0.34f, 0.26f);
-                const float under = around(eye, marks.mEyes - 0.16f * d, 0.34f, 0.10f);
+                const float cheek = around(1.12f * eye, mouth + 0.52f * d, 0.34f, 0.26f) * (0.55f + 0.45f * room);
+                const float under = around(eye, marks.mEyes - 0.16f * d, 0.34f, 0.10f) * (0.2f + 0.8f * room);
                 const float inner = around(0.38f * eye, brows, 0.24f, 0.22f);
                 const float outer = around(1.35f * eye, brows, 0.36f, 0.22f);
                 const float brow = around(0.9f * eye, brows, 0.8f, 0.24f);
@@ -213,12 +223,13 @@ namespace MWRender
                 };
                 put(Expressions::Smile, side * (corner * 0.085f + cheek * 0.02f), corner * 0.05f - cheek * 0.035f,
                     corner * 0.10f + cheek * 0.055f + under * 0.05f);
-                put(Expressions::Sad, 0.f, 0.f, -corner * 0.085f + inner * 0.115f - outer * 0.05f + chin * 0.02f);
+                put(Expressions::Sad, 0.f, 0.f, -corner * 0.115f + inner * 0.155f - outer * 0.06f + chin * 0.035f);
                 put(Expressions::Anger, -side * inner * 0.06f, -inner * 0.03f,
                     -inner * 0.125f + outer * 0.02f + nose * 0.05f - corner * 0.045f + under * 0.03f);
                 put(Expressions::Raised, 0.f, 0.f, brow * 0.14f);
                 put(Expressions::Pain, side * corner * 0.10f, corner * 0.05f - cheek * 0.02f,
-                    corner * 0.02f - inner * 0.11f + cheek * 0.05f + under * 0.07f + upper * 0.045f);
+                    corner * 0.01f - inner * 0.15f + cheek * 0.075f + under * 0.09f + upper * 0.075f + nose * 0.04f
+                        - chin * 0.03f);
                 put(Expressions::Round, -side * corner * 0.11f, -lips * 0.06f, 0.f);
                 put(Expressions::Wide, side * corner * 0.09f, corner * 0.045f, corner * 0.02f);
             }
@@ -260,6 +271,7 @@ namespace MWRender
                 base.setUserData(made);
                 shapes = made.get();
             }
+            mEyeRoom = getRoom(marks);
             Part part{ found.mGeometry, found.mGeometry->getMorphTargetList().size() };
             const osg::ref_ptr<osg::Vec3Array> open = found.mGeometry->getMorphTarget(talk).getOffsets();
             const osg::ref_ptr<osg::Vec3Array> shut = found.mGeometry->getMorphTarget(blink).getOffsets();

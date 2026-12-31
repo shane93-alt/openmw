@@ -242,6 +242,9 @@ namespace MWRender
             osg::observer_ptr<osg::Node> mNode;
 
             bool isClean() const;
+            /// Cloth instead of skin
+            void setPadded(bool padded);
+            bool isPadded() const { return mAmount != nullptr && mAmount->w() > 0.f; }
             void add(const osg::Vec4f& amount);
             void show(osg::Node* node);
             void fade(float duration, float wash);

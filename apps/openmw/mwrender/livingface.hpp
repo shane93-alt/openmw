@@ -36,6 +36,8 @@ namespace MWRender
             float mPain = 0.f;
             /// From -1, can't stand the one in front of them, to 1
             float mLiking = 0.f;
+            /// See Expressions::getEyeRoom
+            float mEyeRoom = 1.f;
         };
 
         LivingFace();
@@ -82,6 +84,10 @@ namespace MWRender
         std::array<float, Expressions::Count> mPassing{};
         float mPassingHold = 0.f;
         float mSyllable = 0.f;
+        /// The loudest they have been while saying this
+        float mLoudest = 0.f;
+        /// Lids come down while they talk as well
+        float mTalkBlink = 2.f;
         float mLips = 0.f;
     };
 }

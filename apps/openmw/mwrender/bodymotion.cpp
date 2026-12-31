@@ -13,7 +13,8 @@ namespace MWRender
 
         constexpr std::string_view sNames[] = { "bip01 pelvis", "bip01 spine1", "bip01 spine2", "bip01 l clavicle",
             "bip01 r clavicle", "bip01 l thigh", "bip01 l calf", "bip01 l foot", "bip01 r thigh", "bip01 r calf",
-            "bip01 r foot" };
+            "bip01 r foot", "bip01 l upperarm", "bip01 l forearm", "bip01 l hand", "bip01 r upperarm", "bip01 r forearm",
+            "bip01 r hand" };
 
         float towards(float from, float to, float rate, float duration)
         {
@@ -94,7 +95,7 @@ namespace MWRender
 
     void BodyMotion::rest(int first)
     {
-        for (int i = first; i < Count; ++i)
+        for (int i = first; i < (first == ThighL ? static_cast<int>(UpperArmL) : static_cast<int>(Count)); ++i)
         {
             if (mBones[i] == nullptr)
                 continue;
@@ -192,6 +193,8 @@ namespace MWRender
         if (mBones[ClavicleR] != nullptr)
             mBones[ClavicleR]->mRotate = turn(-chest * 1.5f * degree, forward);
 
+        updateHands(duration, state, ease);
+
         if (!mHasLegs)
             return;
         // Between standing and walking the feet never let go of the ground
@@ -210,10 +213,68 @@ namespace MWRender
         updateLegs(duration, state, ground, sway, follow);
     }
 
+    void BodyMotion::updateHands(float duration, const State& state, float ease)
+    {
+        const auto roll = [](float from, float to) { return from + (to - from) * Misc::Rng::rollClosedProbability(); };
+        const bool talking = state.mTalking && state.mNear;
+        mTalk = towards(mTalk, talking ? ease : 0.f, talking ? 5.f : 3.5f, duration);
+        mVoiceNow = towards(mVoiceNow, state.mVoice, 9.f, duration);
+        if (mTalk < 0.005f)
+        {
+            for (int i = UpperArmL; i < Count; ++i)
+                if (mBones[i] != nullptr)
+                    mBones[i]->mRotate = osg::Quat();
+            for (Gesture& gesture : mGestures)
+                gesture = Gesture();
+            return;
+        }
+
+        // Hands say it too: one of them mostly, sometimes both, with pauses in between
+        mGestureWait -= duration;
+        if (talking && mGestureWait <= 0.f)
+        {
+            const bool both = roll(0.f, 1.f) < 0.28f;
+            const int main = roll(0.f, 1.f) < 0.68f ? 1 : 0;
+            Gesture made;
+            made.mLength = roll(0.9f, 2.1f);
+            made.mRaise = roll(0.10f, 0.42f);
+            made.mBend = roll(0.55f, 1.35f);
+            made.mOut = roll(0.02f, 0.28f);
+            made.mTurn = roll(-0.35f, 0.75f);
+            made.mBeat = roll(0.4f, 1.f);
+            for (int side = 0; side < 2; ++side)
+                if ((both || side == main) && mGestures[side].mAge >= mGestures[side].mLength)
+                    mGestures[side] = made;
+            mGestureWait = made.mLength * roll(0.65f, 1.25f) + (roll(0.f, 1.f) < 0.3f ? roll(0.4f, 1.6f) : 0.f);
+        }
+
+        const osg::Vec3f right(1.f, 0.f, 0.f);
+        const osg::Vec3f forward(0.f, 1.f, 0.f);
+        const osg::Vec3f upward(0.f, 0.f, 1.f);
+        for (int side = 0; side < 2; ++side)
+        {
+            const int first = side == 0 ? UpperArmL : UpperArmR;
+            if (mBones[first] == nullptr || mBones[first + 1] == nullptr || mBones[first + 2] == nullptr)
+                continue;
+            Gesture& gesture = mGestures[side];
+            gesture.mAge = std::min(gesture.mAge + duration, gesture.mLength + 0.001f);
+            const float t = gesture.mLength > 0.f ? gesture.mAge / gesture.mLength : 1.f;
+            // Up quickly, stays, comes down slowly
+            const float up = std::clamp(t / 0.30f, 0.f, 1.f);
+            const float down = std::clamp((1.f - t) / 0.42f, 0.f, 1.f);
+            const float shape = up * up * (3.f - 2.f * up) * down * down * (3.f - 2.f * down) * mTalk;
+            const float beat = gesture.mBeat * (mVoiceNow * 0.30f + 0.08f * std::sin(gesture.mAge * 9.f)) * shape;
+            const float outward = side == 0 ? 1.f : -1.f;
+            mBones[first]->mRotate = turn(gesture.mRaise * shape, right) * turn(gesture.mOut * shape * outward, forward);
+            mBones[first + 1]->mRotate = turn(gesture.mBend * shape + beat, right) * turn(gesture.mOut * shape * outward * 0.8f, upward);
+            mBones[first + 2]->mRotate = turn(gesture.mTurn * shape * outward, forward) * turn(-beat * 0.9f, right);
+        }
+    }
+
     void BodyMotion::updateLegs(
         float duration, const State& state, const GroundFinder& ground, const osg::Vec3f& sway, float ease)
     {
-        for (int i = ThighL; i < Count; ++i)
+        for (int i = ThighL; i <= FootR; ++i)
             if (!mBones[i]->mSeen)
                 return;
 

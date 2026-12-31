@@ -55,6 +55,9 @@ namespace MWRender
 
         void set(const std::array<float, Count>& weights);
 
+        /// How much the eyes of this head can narrow before they look shut, from 0 to 1
+        float getEyeRoom() const { return mEyeRoom; }
+
     private:
         struct Part
         {
@@ -64,6 +67,7 @@ namespace MWRender
 
         std::vector<Part> mParts;
         std::array<float, Count> mWeights{};
+        float mEyeRoom = 1.f;
     };
 }
 

@@ -1,5 +1,9 @@
 #include "terrainstorage.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <string_view>
+
 #include <components/esm3/loadland.hpp>
 #include <components/esm4/loadltex.hpp>
 #include <components/esm4/loadtxst.hpp>
@@ -113,6 +117,56 @@ namespace MWRender
         if (const ESM::Path* const path = esmStore.get<ESM::LandTexture>().search(index, plugin))
             return &path->getNormalized();
         return nullptr;
+    }
+
+    float TerrainStorage::getSoftness(const osg::Vec3f& position, ESM::RefId worldspace)
+    {
+        constexpr float cellSize = 8192.f;
+        constexpr int side = ESM::Land::LAND_TEXTURE_SIZE;
+        const int cellX = static_cast<int>(std::floor(position.x() / cellSize));
+        const int cellY = static_cast<int>(std::floor(position.y() / cellSize));
+        const std::shared_ptr<const ESMTerrain::LandObject> land
+            = getLand(ESM::ExteriorCellLocation(cellX, cellY, worldspace));
+        const ESM::LandData* const data = land == nullptr ? nullptr : land->getData(ESM::Land::DATA_VTEX);
+        if (data == nullptr)
+            return 0.f;
+        const int x = std::clamp(static_cast<int>((position.x() / cellSize - cellX) * side), 0, side - 1);
+        const int y = std::clamp(static_cast<int>((position.y() / cellSize - cellY) * side), 0, side - 1);
+        const std::uint16_t texture = data->getTextures()[static_cast<std::size_t>(y * side + x)];
+        if (texture == 0)
+            return 0.8f;
+        const VFS::Path::Normalized* const name = getLandTexture(texture - 1, land->getPlugin());
+        if (name == nullptr)
+            return 0.f;
+        const auto known = mSoftness.find(name);
+        if (known != mSoftness.end())
+            return known->second;
+
+        const std::string_view text = name->value();
+        const auto has = [&](std::string_view word) { return text.find(word) != std::string_view::npos; };
+        float soft = 0.f;
+        if (has("ice") || has("cobble") || has("lavacrust") || has("lava0") || has("lavaflow"))
+            soft = 0.f;
+        else if (has("snow"))
+            soft = has("rock") || has("grass") ? 0.6f : 1.f;
+        else if (has("road"))
+            soft = 0.45f;
+        else if (has("ashland") || has("_ash"))
+            soft = 1.f;
+        else if (has("sand"))
+            soft = 0.9f;
+        else if (has("mud") || has("muck"))
+            soft = 0.95f;
+        else if (has("rock") || has("stone"))
+            soft = 0.f;
+        else if (has("gravel") || has("crackedearth"))
+            soft = 0.35f;
+        else if (has("dirt"))
+            soft = has("grass") || has("scrub") ? 0.35f : 0.6f;
+        else if (has("scrub") || has("undergrowth") || has("moss"))
+            soft = 0.25f;
+        mSoftness.emplace(name, soft);
+        return soft;
     }
 
     const ESM4::LandTexture* TerrainStorage::getEsm4LandTexture(ESM::RefId ltexId) const

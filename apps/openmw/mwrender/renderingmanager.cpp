@@ -35,6 +35,7 @@
 #include <components/settings/values.hpp>
 
 #include <components/sceneutil/cullsafeboundsvisitor.hpp>
+#include <components/sceneutil/footprints.hpp>
 #include <components/sceneutil/hangingcloth.hpp>
 #include <components/sceneutil/depth.hpp>
 #include <components/sceneutil/bouncelight.hpp>
@@ -339,6 +340,7 @@ namespace MWRender
         globalDefines["bounceLight"] = useBouncedLight() ? "1" : "0";
         globalDefines["farShadows"] = useFarShadows() ? "1" : "0";
         globalDefines["groundMap"] = "1";
+        globalDefines["footprints"] = Settings::game().mFootprints ? "1" : "0";
         globalDefines["roadMap"] = hasRoads(*mResourceSystem->getVFS()) ? "1" : "0";
         globalDefines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
         const bool exponentialFog = Settings::fog().mExponentialFog;
@@ -489,6 +491,10 @@ namespace MWRender
         mGroundMap = std::make_shared<SceneUtil::GroundMap>(
             mResourceSystem->getSceneManager()->getShaderManager().reserveGlobalTextureUnits(
                 Shader::ShaderManager::Slot::GroundMap));
+        if (Settings::game().mFootprints)
+            mGroundMap->setFootprints(std::make_shared<SceneUtil::Footprints>(
+                mResourceSystem->getSceneManager()->getShaderManager().reserveGlobalTextureUnits(
+                    Shader::ShaderManager::Slot::Footprints)));
         sceneRoot->setGroundMap(mGroundMap);
 
         if (hasRoads(*mResourceSystem->getVFS()))
@@ -1022,6 +1028,14 @@ namespace MWRender
         mCamera->update(dt, paused);
         updateSteadyPicture();
         mGroundMap->update(mCamera->getPosition(), mGroundEnabled);
+        if (const auto& prints = mGroundMap->getFootprints(); prints != nullptr && mPlayerAnimation != nullptr)
+        {
+            // Rain and storms wipe them away
+            const float rate = 1.f + 5.f * (mSky->getRainRipplesEnabled() ? mSky->getPrecipitationAlpha() : 0.f)
+                + 3.f * std::max(mSky->getBaseWindSpeed() - 0.3f, 0.f);
+            prints->update(mPlayerAnimation->getPtr().getRefData().getPosition().asVec3(), paused ? 0.f : dt, rate,
+                mGroundEnabled);
+        }
 
         float fogStart = mFog->getFogStart(false);
         float fogEnd = mFog->getFogEnd(false);
@@ -1878,8 +1892,27 @@ namespace MWRender
         return mWater->isUnderWaves(position, stamp != nullptr ? stamp->getSimulationTime() : 0.0);
     }
 
+    void RenderingManager::addFootprint(const osg::Vec3f& position, float yaw, float size, bool left)
+    {
+        const auto& prints = mGroundMap->getFootprints();
+        if (prints == nullptr || !mGroundEnabled || ESM::isEsm4Ext(mGroundWorldspace) || mPlayerAnimation == nullptr)
+            return;
+        const osg::Vec3f away = position - mPlayerAnimation->getPtr().getRefData().getPosition().asVec3();
+        if (std::max(std::abs(away.x()), std::abs(away.y())) > SceneUtil::Footprints::sReach - 40.f)
+            return;
+        // Only on the ground itself, not on what has been built on it, and not under water
+        if (std::abs(position.z() - mTerrain->getHeightAt(position)) > 16.f
+            || (mWater->hasSea() && position.z() < mWater->getHeight() + 2.f))
+            return;
+        const float soft = mTerrainStorage->getSoftness(position, mGroundWorldspace);
+        if (soft > 0.f)
+            prints->add(position, yaw, size, soft, left);
+    }
+
     void RenderingManager::updateRideWaves(float dt)
     {
+        if (mPlayerAnimation != nullptr && mPlayerAnimation->getPtr().isInCell())
+            mWater->setSheltered(!mPlayerAnimation->getPtr().getCell()->getCell()->getNameId().empty());
         const osg::FrameStamp* stamp = mViewer->getFrameStamp();
         if (!Settings::game().mBoatsRock || stamp == nullptr || mPlayerAnimation == nullptr || !mWater->hasSea())
         {
@@ -1895,7 +1928,8 @@ namespace MWRender
         const MWWorld::Ptr player = mPlayerAnimation->getPtr();
         mRideWaves->update(
             dt, time, player.getRefData().getPosition().asVec3(), *mObjects, player, mWater->getHeight(),
-            mWater->getWaveHeight(), [&](const osg::Vec3f& position) { return mWater->getLift(position, time); },
+            mWater->getWaveHeight(), [&](const osg::Vec3f& position) { return mWater->getSurface(position, time); },
+            [&](const osg::Vec3f& position) { return mWater->getLift(position, time); },
             [&](const osg::Vec3f& position) { return mTerrain->getHeightAt(position); });
     }
 

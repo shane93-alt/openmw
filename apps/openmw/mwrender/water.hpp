@@ -79,6 +79,7 @@ namespace MWRender
         // How high the sea runs now, and how high the wind wants it
         float mWaveHeight = 0.f;
         float mWantedWaveHeight = 0.f;
+        float mShelter = 1.f;
         std::function<float(const osg::Vec3f&)> mGroundHeight;
 
         osg::Callback* mCullCallback;
@@ -115,6 +116,10 @@ namespace MWRender
 
         /// How far the waves lift something that floats here, whatever little depth there is
         float getLift(const osg::Vec3f& pos, double time) const;
+        /// Where the surface is now, above still water
+        float getSurface(const osg::Vec3f& pos, double time) const;
+        /// Harbours and canals are calmer than the open sea
+        void setSheltered(bool sheltered) { mShelter = sheltered ? 0.42f : 1.f; }
         bool hasSea() const { return mEnabled && mToggled && !mInterior; }
 
         /// @param wind from 0 to 1

@@ -10,6 +10,10 @@ namespace MWRender
     /// Rings around the viewer, from far to near, so that near waves are drawn over those behind them
     osg::ref_ptr<osg::Geometry> createWaveGeometry();
 
+    /// Height of what rolls onto a beach, on top of the open sea
+    /// @param rise how steeply the ground goes up here
+    float waveSurf(float depth, float rise, float height, double time);
+
     /// Height of the open sea for waves of height one. The same as in lib/water/waves.glsl
     float waveOpen(const osg::Vec2f& position, double time);
 

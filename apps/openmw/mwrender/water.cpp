@@ -1081,14 +1081,14 @@ namespace MWRender
         mWantedWaveHeight = 4.f + 56.f * std::clamp(wind, 0.f, 0.9f);
         // Whoever arrives in the middle of a storm finds the sea already rough
         if (mWaveHeight == 0.f)
-            mWaveHeight = mWantedWaveHeight;
+            mWaveHeight = mWantedWaveHeight * mShelter;
     }
 
     void Water::update(float dt, bool paused)
     {
         if (!paused)
         {
-            mWaveHeight += (mWantedWaveHeight - mWaveHeight) * (1.f - std::exp(-dt / 9.f));
+            mWaveHeight += (mWantedWaveHeight * mShelter - mWaveHeight) * (1.f - std::exp(-dt / 9.f));
             mSimulation->update(dt);
         }
 
@@ -1125,10 +1125,27 @@ namespace MWRender
         if (!mToggled || !mEnabled)
             return false;
         const float height = getWaveHeight();
-        if (height <= 0.f || std::abs(pos.z() - mTop) > height)
+        if (height <= 0.f || std::abs(pos.z() - mTop) > height * 1.2f + 14.f)
             return isUnderwater(pos);
-        const float depth = mGroundHeight ? mTop - mGroundHeight(pos) : 2000.f;
-        return pos.z() < mTop + height * waveOpen(osg::Vec2f(pos.x(), pos.y()), time) * waveRoom(depth);
+        return pos.z() < mTop + getSurface(pos, time);
+    }
+
+    float Water::getSurface(const osg::Vec3f& pos, double time) const
+    {
+        // The same as waveAt in lib/water/waves.glsl
+        const float height = getWaveHeight();
+        const auto depthAt = [&](float x, float y) {
+            return mGroundHeight ? mTop - mGroundHeight(pos + osg::Vec3f(x, y, 0.f)) : 2000.f;
+        };
+        const float depth = depthAt(0.f, 0.f);
+        float sum = height * waveOpen(osg::Vec2f(pos.x(), pos.y()), time) * waveRoom(depth);
+        if (depth > 4.f && depth < 560.f)
+        {
+            const osg::Vec2f rise((depthAt(110.f, 0.f) - depthAt(-110.f, 0.f)) / 220.f,
+                (depthAt(0.f, 110.f) - depthAt(0.f, -110.f)) / 220.f);
+            sum += waveSurf(depth, rise.length(), height, time);
+        }
+        return sum;
     }
 
     float Water::getLift(const osg::Vec3f& pos, double time) const

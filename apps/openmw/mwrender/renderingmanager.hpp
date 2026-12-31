@@ -256,6 +256,9 @@ namespace MWRender
         /// The stronger the wind, the higher the waves
         void setWind(float wind);
 
+        /// @param position where the foot is, and @param yaw where it points
+        void addFootprint(const osg::Vec3f& position, float yaw, float size, bool left);
+
         /// While two people talk, time stands still for everything but the talk itself. Let people around go on
         /// breathing.
         void animateConversation(float dt);

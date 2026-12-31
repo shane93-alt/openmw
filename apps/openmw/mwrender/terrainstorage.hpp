@@ -7,6 +7,8 @@
 
 #include <components/resource/resourcesystem.hpp>
 
+#include <map>
+
 namespace MWRender
 {
 
@@ -34,8 +36,12 @@ namespace MWRender
 
         LandManager* getLandManager() const;
 
+        /// How deep a foot sinks into the ground here, from 0 for rock to 1 for ash and snow
+        float getSoftness(const osg::Vec3f& position, ESM::RefId worldspace);
+
     private:
         std::unique_ptr<LandManager> mLandManager;
+        std::map<const VFS::Path::Normalized*, float> mSoftness;
 
         Resource::ResourceSystem* mResourceSystem;
     };

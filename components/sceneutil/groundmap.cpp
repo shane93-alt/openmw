@@ -1,5 +1,7 @@
 #include "groundmap.hpp"
 
+#include "footprints.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -105,6 +107,8 @@ namespace SceneUtil
 
     void GroundMap::apply(osg::StateSet* stateset) const
     {
+        if (mFootprints)
+            mFootprints->apply(stateset);
         if (mTexture)
             stateset->setTextureAttribute(mTextureUnit, mTexture, osg::StateAttribute::ON);
         stateset->getUniform("groundOrigin")

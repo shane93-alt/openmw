@@ -40,6 +40,18 @@ namespace MWRender
         return sum;
     }
 
+    float waveSurf(float depth, float rise, float height, double time)
+    {
+        const auto smooth = [](float low, float high, float value) {
+            const float t = std::clamp((value - low) / (high - low), 0.f, 1.f);
+            return t * t * (3.f - 2.f * t);
+        };
+        const float shore
+            = smooth(4.f, 70.f, depth) * (1.f - smooth(260.f, 560.f, depth)) * (1.f - smooth(0.25f, 0.55f, rise));
+        const double angle = time * 0.95 + depth * 0.037;
+        return shore * (2.5f + 0.2f * height) * static_cast<float>((std::exp(std::sin(angle)) - 1.26607) / 1.54);
+    }
+
     float waveRoom(float depth)
     {
         const float t = std::clamp((depth - 40.f) / 860.f, 0.f, 1.f);

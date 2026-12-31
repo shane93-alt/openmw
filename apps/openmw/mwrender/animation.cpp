@@ -64,6 +64,7 @@
 #include "../mwphysics/raycasting.hpp"
 
 #include "bodymotion.hpp"
+#include "renderingmanager.hpp"
 #include "fallingbody.hpp"
 
 #include "../mwmechanics/character.hpp" // FIXME: for MWMechanics::Priority
@@ -2057,6 +2058,39 @@ namespace MWRender
                 normal = result.mHitNormal;
                 return true;
             });
+    }
+
+    void Animation::leaveFootprint(bool left)
+    {
+        if (mPtr.isEmpty() || !mPtr.isInCell() || !mPtr.getCell()->isExterior())
+            return;
+        const ESM::Position& place = mPtr.getRefData().getPosition();
+        const float yaw = place.rot[2] + mLegsYawRadians;
+        osg::Vec3f foot = place.asVec3();
+        float size = mPtr.getCellRef().getScale();
+
+        const auto found = getNodeMap().find(left ? "bip01 l foot" : "bip01 r foot");
+        if (found != getNodeMap().end())
+        {
+            const osg::NodePathList paths = found->second->getParentalNodePaths();
+            if (paths.empty())
+                return;
+            const osg::Vec3f ankle = osg::computeLocalToWorld(paths[0]).getTrans();
+            // The ankle sits above the heel
+            foot.x() = ankle.x() + std::sin(yaw) * 5.f * size;
+            foot.y() = ankle.y() + std::cos(yaw) * 5.f * size;
+        }
+        else if (!mPtr.getClass().isNpc())
+            return;
+        else
+        {
+            const float side = left ? -7.f : 7.f;
+            foot.x() += std::cos(yaw) * side;
+            foot.y() -= std::sin(yaw) * side;
+        }
+        // People turn their toes out a little
+        MWBase::Environment::get().getWorld()->getRenderingManager()->addFootprint(
+            foot, yaw + (left ? -0.12f : 0.12f), size, left);
     }
 
     void Animation::updateBodyFall(float duration)

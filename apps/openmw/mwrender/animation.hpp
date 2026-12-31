@@ -351,6 +351,9 @@ namespace MWRender
         /// Must be thread safe
         virtual ~Animation();
 
+        /// Called when a foot comes down
+        void leaveFootprint(bool left);
+
         MWWorld::ConstPtr getPtr() const { return mPtr; }
 
         MWWorld::Ptr getPtr() { return mPtr; }

@@ -1047,6 +1047,7 @@ namespace MWMechanics
                 MWBase::SoundManager* sndMgr = MWBase::Environment::get().getSoundManager();
                 if (soundgen == "left" || soundgen == "right")
                 {
+                    mAnimation->leaveFootprint(soundgen == "left");
                     if (!sndMgr->getSoundPlaying(mPtr, wolfRun))
                         sndMgr->playSound3D(
                             mPtr, sound, volume, pitch, MWSound::Type::Foot, MWSound::PlayMode::NoPlayerLocal);

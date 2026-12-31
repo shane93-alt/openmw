@@ -185,9 +185,8 @@ namespace MWRender
         board(player);
     }
 
-    void RideWaves::update(float duration, double time, const osg::Vec3f& viewer, const Objects& objects, const MWWorld::Ptr& player,
-        float level,
-        float rough, const Sea& sea, const Ground& ground)
+    void RideWaves::update(float duration, double time, const osg::Vec3f& viewer, const Objects& objects,
+        const MWWorld::Ptr& player, float level, float rough, const Sea& surface, const Sea& sea, const Ground& ground)
     {
         if (rough <= 0.f)
         {
@@ -231,7 +230,9 @@ namespace MWRender
             const float stern = sea(middle - along * (length * reach));
             const float left = sea(middle - across * (width * reach));
             const float right = sea(middle + across * (width * reach));
-            const float mean = (bow + stern + left + right + 2.f * sea(middle)) / 6.f;
+            const float mean = (surface(middle + along * (length * 0.5f)) + surface(middle - along * (length * 0.5f))
+                                   + 2.f * surface(middle))
+                / 4.f;
 
             // Water is never quite still, and a boat always finds something to rock about
             const bool large = length > 600.f;
@@ -253,9 +254,9 @@ namespace MWRender
             const float roll = std::clamp(std::atan2(right - left, 2.f * width * reach) * lively + idleRoll, -mostRoll,
                                    mostRoll)
                 * afloat;
-            const float heave = std::clamp(mean * lively + idleHeave, -rough, rough) * afloat;
+            const float heave = std::clamp(mean + idleHeave, -rough * 1.3f, rough * 1.3f) * afloat;
 
-            boat.mHeave.follow(heave, large ? 1.7f : 3.2f, 0.75f, duration);
+            boat.mHeave.follow(heave, large ? 3.6f : 6.5f, 0.85f, duration);
             boat.mPitch.follow(pitch, large ? 1.5f : 2.8f, 0.5f, duration);
             boat.mRoll.follow(roll, large ? 1.3f : 2.5f, 0.3f, duration);
 

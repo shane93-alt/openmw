@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <future>
+#include <memory>
 
 #include <osg/Image>
 #include <osg/StateSet>
@@ -12,6 +13,8 @@
 
 namespace SceneUtil
 {
+    class Footprints;
+
     /// @brief How high the ground is and what colour it has, for the cells around the player.
     /// @par Rocks and walls look it up by position, and take on some of the ground where they stand in it.
     class GroundMap
@@ -31,6 +34,9 @@ namespace SceneUtil
 
         GroundMap(const GroundMap&) = delete;
         GroundMap& operator=(const GroundMap&) = delete;
+
+        void setFootprints(std::shared_ptr<Footprints> prints) { mFootprints = std::move(prints); }
+        const std::shared_ptr<Footprints>& getFootprints() const { return mFootprints; }
 
         void setPainter(Painter painter) { mPainter = std::move(painter); }
 
@@ -57,6 +63,7 @@ namespace SceneUtil
         static int sTextureUnit;
 
         int mTextureUnit;
+        std::shared_ptr<Footprints> mFootprints;
         Painter mPainter;
         std::future<Picture> mNext;
         osg::ref_ptr<osg::Texture2D> mTexture;

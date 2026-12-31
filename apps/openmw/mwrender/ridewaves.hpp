@@ -48,7 +48,7 @@ namespace MWRender
         /// @param level of still water
         /// @param rough how high the sea runs
         void update(float duration, double time, const osg::Vec3f& viewer, const Objects& objects, const MWWorld::Ptr& player, float level,
-            float rough, const Sea& sea, const Ground& ground);
+            float rough, const Sea& surface, const Sea& sea, const Ground& ground);
 
         /// Puts everything back where it belongs
         void clear();

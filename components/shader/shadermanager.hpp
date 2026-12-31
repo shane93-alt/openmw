@@ -90,6 +90,7 @@ namespace Shader
             BounceLight,
             GroundMap,
             Roads,
+            Footprints,
             SLOT_COUNT
         };
 

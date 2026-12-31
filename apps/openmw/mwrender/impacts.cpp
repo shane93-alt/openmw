@@ -108,7 +108,8 @@ namespace MWRender
             osg::ref_ptr<osg::Geometry> geometry = new osg::Geometry;
             geometry->setUseDisplayList(false);
             geometry->setUseVertexBufferObjects(true);
-            geometry->setDataVariance(osg::Object::DYNAMIC);
+            // There are two of each, and the one being drawn is never touched: nothing has to wait for the drawing
+            geometry->setDataVariance(osg::Object::STATIC);
             geometry->setCullingActive(false);
             geometry->setComputeBoundingBoxCallback(new NoBounds);
             geometry->setName(name);
@@ -137,9 +138,7 @@ namespace MWRender
         osg::ref_ptr<osg::Program> marks = shaderManager.getProgram("mark", defines);
 
         mLightUniform = new osg::Uniform("impactLight", osg::Vec3f(1, 1, 1));
-        mLightUniform->setDataVariance(osg::Object::DYNAMIC);
         mTimeUniform = new osg::Uniform("impactTime", 0.f);
-        mTimeUniform->setDataVariance(osg::Object::DYNAMIC);
 
         osg::StateSet* const shared = mRoot->getOrCreateStateSet();
         shared->setTextureAttribute(0, makeNoise());

@@ -58,6 +58,7 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/containerstore.hpp"
 #include "../mwworld/esmstore.hpp"
+#include "../mwworld/inventorystore.hpp"
 
 #include "../mwmechanics/creaturestats.hpp"
 
@@ -2057,7 +2058,9 @@ namespace MWRender
         if (state.mNear && mPtr.getClass().isNpc() && MWBase::Environment::get().getSoundManager()->sayActive(mPtr))
         {
             const MWMechanics::DrawState hands = stats.getDrawState();
-            state.mTalking = hands == MWMechanics::DrawState::Nothing && !getCarriedLeftShown();
+            const MWWorld::InventoryStore& inventory = mPtr.getClass().getInventoryStore(mPtr);
+            state.mTalking = hands == MWMechanics::DrawState::Nothing
+                && inventory.getSlot(MWWorld::InventoryStore::Slot_CarriedLeft) == inventory.end();
             state.mVoice = std::min(MWBase::Environment::get().getSoundManager()->getSaySoundLoudness(mPtr) * 2.f, 1.f);
         }
 

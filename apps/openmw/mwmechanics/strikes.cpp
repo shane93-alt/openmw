@@ -517,7 +517,8 @@ namespace MWMechanics::Strikes
         if (element == Element::Arcane)
             return false;
         // Shields of fire are not wounds
-        if (!(effect.mData.mFlags & ESM::MagicEffect::Harmful))
+        if (effect.mId == ESM::MagicEffect::FireShield || effect.mId == ESM::MagicEffect::FrostShield
+            || effect.mId == ESM::MagicEffect::LightningShield)
             return false;
         osg::Node* const base = target.getRefData().getBaseNode();
         if (base == nullptr)

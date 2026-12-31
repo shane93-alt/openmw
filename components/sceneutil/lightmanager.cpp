@@ -15,6 +15,7 @@
 
 #include "bouncelight.hpp"
 #include "groundmap.hpp"
+#include "farshadows.hpp"
 #include "lampshadows.hpp"
 #include "memorybarrier.hpp"
 
@@ -241,6 +242,8 @@ namespace SceneUtil
             stateset->addUniform(new osg::Uniform("sun.ambient", osg::Vec4f{}));
             stateset->addUniform(new osg::Uniform("sun.specular", osg::Vec4f{}));
 
+            if (node->getFarShadows())
+                node->getFarShadows()->setDefaults(stateset);
             if (node->getLampShadows())
                 node->getLampShadows()->setDefaults(stateset);
             BounceLight::setDefaults(stateset);
@@ -300,6 +303,8 @@ namespace SceneUtil
             stateset->getUniform("sun.ambient")->set(sun->getAmbient());
             stateset->getUniform("sun.specular")->set(sun->getSpecular());
 
+            if (node->getFarShadows())
+                node->getFarShadows()->apply(stateset, *viewMatrix);
             if (node->getLampShadows())
                 node->getLampShadows()->apply(stateset, *viewMatrix);
             if (node->getBounceLight())
@@ -426,6 +431,12 @@ namespace SceneUtil
     {
     }
 
+    void LightManager::setFarShadows(std::shared_ptr<FarShadows> farShadows)
+    {
+        mFarShadows = std::move(farShadows);
+        mCullCallback->reset();
+    }
+
     void LightManager::setLampShadows(std::shared_ptr<LampShadows> lampShadows)
     {
         mLampShadows = std::move(lampShadows);
@@ -446,6 +457,8 @@ namespace SceneUtil
 
     void LightManager::updateLampShadows(size_t frameNum)
     {
+        if (mFarShadows)
+            mFarShadows->update(mSun.get(), frameNum);
         if (mLampShadows)
             mLampShadows->update(mLights, mSun.get(), mPointLightRadiusMultiplier, frameNum);
         if (mBounceLight)

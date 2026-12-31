@@ -23,6 +23,7 @@ namespace SceneUtil
     template <class T>
     using DoubleBuffer = std::array<T, 2>;
 
+    class FarShadows;
     class LampShadows;
     class BounceLight;
     class GroundMap;
@@ -258,6 +259,9 @@ namespace SceneUtil
         void setGroundMap(std::shared_ptr<GroundMap> groundMap);
         const std::shared_ptr<GroundMap>& getGroundMap() const { return mGroundMap; }
 
+        void setFarShadows(std::shared_ptr<FarShadows> farShadows);
+        const std::shared_ptr<FarShadows>& getFarShadows() const { return mFarShadows; }
+
         void setLampShadows(std::shared_ptr<LampShadows> lampShadows);
         const std::shared_ptr<LampShadows>& getLampShadows() const { return mLampShadows; }
 
@@ -325,6 +329,7 @@ namespace SceneUtil
 
         std::shared_ptr<PPLightBuffer> mPPLightBuffer;
 
+        std::shared_ptr<FarShadows> mFarShadows;
         std::shared_ptr<LampShadows> mLampShadows;
         std::shared_ptr<BounceLight> mBounceLight;
         std::shared_ptr<GroundMap> mGroundMap;

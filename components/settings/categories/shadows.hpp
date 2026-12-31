@@ -43,6 +43,7 @@ namespace Settings
         SettingValue<bool> mObjectShadows{ mIndex, "Shadows", "object shadows" };
         SettingValue<bool> mEnableIndoorShadows{ mIndex, "Shadows", "enable indoor shadows" };
         SettingValue<int> mBouncedLight{ mIndex, "Shadows", "bounced light threads", makeClampSanitizerInt(0, 8) };
+        SettingValue<bool> mFarShadows{ mIndex, "Shadows", "far shadows" };
         SettingValue<int> mLampShadows{ mIndex, "Shadows", "lamp shadows", makeClampSanitizerInt(0, 12) };
     };
 }

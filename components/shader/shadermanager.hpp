@@ -86,6 +86,7 @@ namespace Shader
             SkyTexture,
             ShadowMaps,
             LampShadows,
+            FarShadows,
             BounceLight,
             GroundMap,
             Roads,

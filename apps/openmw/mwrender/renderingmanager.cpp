@@ -37,6 +37,7 @@
 #include <components/sceneutil/cullsafeboundsvisitor.hpp>
 #include <components/sceneutil/depth.hpp>
 #include <components/sceneutil/bouncelight.hpp>
+#include <components/sceneutil/farshadows.hpp>
 #include <components/sceneutil/lampshadows.hpp>
 #include <components/sceneutil/lightmanager.hpp>
 #include <components/sceneutil/material.hpp>
@@ -250,6 +251,12 @@ namespace MWRender
             stateset.addUniform(new osg::Uniform("roadArea", area));
         }
 
+        bool useFarShadows()
+        {
+            return Settings::shadows().mEnableShadows && Settings::shadows().mFarShadows
+                && Settings::shadows().mMaximumShadowMapDistance > 0 && !Stereo::getStereo();
+        }
+
         bool useBouncedLight()
         {
             return Settings::shadows().mBouncedLight > 0 && Settings::shadows().mLampShadows > 0
@@ -327,6 +334,7 @@ namespace MWRender
         globalDefines["clamp"] = Settings::shaders().mClampLighting ? "1" : "0";
         globalDefines["preLightEnv"] = Settings::shaders().mApplyLightingToEnvironmentMaps ? "1" : "0";
         globalDefines["bounceLight"] = useBouncedLight() ? "1" : "0";
+        globalDefines["farShadows"] = useFarShadows() ? "1" : "0";
         globalDefines["groundMap"] = "1";
         globalDefines["roadMap"] = hasRoads(*mResourceSystem->getVFS()) ? "1" : "0";
         globalDefines["classicFalloff"] = Settings::shaders().mClassicFalloff ? "1" : "0";
@@ -451,6 +459,13 @@ namespace MWRender
             int skyTextureUnit = mResourceSystem->getSceneManager()->getShaderManager().reserveGlobalTextureUnits(
                 Shader::ShaderManager::Slot::SkyTexture);
             mPerViewUniformStateUpdater->enableSkyRTT(skyTextureUnit, mSky->getSkyRTT());
+        }
+
+        if (useFarShadows())
+        {
+            sceneRoot->setFarShadows(std::make_shared<SceneUtil::FarShadows>(mRootNode, sceneRoot,
+                mViewer->getCamera(), mResourceSystem->getSceneManager()->getShaderManager(),
+                Mask_Scene | Mask_Object | Mask_Static | Mask_Terrain, Mask_RenderToTexture));
         }
 
         if (Settings::shadows().mLampShadows > 0)
@@ -876,6 +891,8 @@ namespace MWRender
         else
             mShadowManager->enableIndoorMode(Settings::shadows());
         mPostProcessor->getStateUpdater()->setIsInterior(!enabled);
+        if (const auto& farShadows = mSceneRoot->getFarShadows())
+            farShadows->setOutdoors(enabled);
         if (const auto& lampShadows = mSceneRoot->getLampShadows())
             lampShadows->setOutdoors(enabled);
         if (const auto& bounceLight = mSceneRoot->getBounceLight())

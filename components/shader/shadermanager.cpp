@@ -832,6 +832,9 @@ namespace Shader
             case Slot::LampShadows:
                 slotDescr = "lamp shadows";
                 break;
+            case Slot::FarShadows:
+                slotDescr = "far shadows";
+                break;
             case Slot::BounceLight:
                 slotDescr = "bounced light";
                 break;

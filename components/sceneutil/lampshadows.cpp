@@ -72,23 +72,8 @@ namespace SceneUtil
         };
     }
 
-    LampShadows::LampShadows(osg::Group* rootNode, osg::Group* scene, osg::Camera* mainCamera,
-        Shader::ShaderManager& shaderManager, unsigned int castingMask, unsigned int cameraMask, int maxLamps)
-        : mMainCamera(mainCamera)
-        , mSlots(static_cast<size_t>(std::clamp(maxLamps, 1, sMaxLamps)))
-        , mCameraMask(cameraMask)
-        , mTextureUnit(shaderManager.reserveGlobalTextureUnits(Shader::ShaderManager::Slot::LampShadows))
+    osg::ref_ptr<osg::StateSet> LampShadows::createCastingStateSet(Shader::ShaderManager& shaderManager)
     {
-        mDepthTexture = new osg::Texture2D;
-        mDepthTexture->setTextureSize(sTileSize * sFaces, sTileSize * sMaxLamps);
-        mDepthTexture->setSourceFormat(GL_DEPTH_COMPONENT);
-        mDepthTexture->setInternalFormat(GL_DEPTH_COMPONENT24);
-        mDepthTexture->setSourceType(GL_UNSIGNED_INT);
-        mDepthTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
-        mDepthTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
-        mDepthTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::NEAREST);
-        mDepthTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::NEAREST);
-
         osg::ref_ptr<osg::StateSet> casting = new osg::StateSet;
         const std::string useGPUShader4 = SceneUtil::getGLExtensions().isGpuShader4Supported ? "1" : "0";
         casting->setAttributeAndModes(
@@ -115,8 +100,33 @@ namespace SceneUtil
             casting->setAttribute(
                 new osg::ClipControl(osg::ClipControl::LOWER_LEFT, osg::ClipControl::NEGATIVE_ONE_TO_ONE),
                 osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+        return casting;
+    }
 
-        osg::ref_ptr<DrawSceneCallback> drawScene = new DrawSceneCallback(scene);
+    osg::ref_ptr<osg::Callback> LampShadows::createDrawSceneCallback(osg::Group* scene)
+    {
+        return new DrawSceneCallback(scene);
+    }
+
+    LampShadows::LampShadows(osg::Group* rootNode, osg::Group* scene, osg::Camera* mainCamera,
+        Shader::ShaderManager& shaderManager, unsigned int castingMask, unsigned int cameraMask, int maxLamps)
+        : mMainCamera(mainCamera)
+        , mSlots(static_cast<size_t>(std::clamp(maxLamps, 1, sMaxLamps)))
+        , mCameraMask(cameraMask)
+        , mTextureUnit(shaderManager.reserveGlobalTextureUnits(Shader::ShaderManager::Slot::LampShadows))
+    {
+        mDepthTexture = new osg::Texture2D;
+        mDepthTexture->setTextureSize(sTileSize * sFaces, sTileSize * sMaxLamps);
+        mDepthTexture->setSourceFormat(GL_DEPTH_COMPONENT);
+        mDepthTexture->setInternalFormat(GL_DEPTH_COMPONENT24);
+        mDepthTexture->setSourceType(GL_UNSIGNED_INT);
+        mDepthTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
+        mDepthTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
+        mDepthTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::NEAREST);
+        mDepthTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::NEAREST);
+
+        const osg::ref_ptr<osg::StateSet> casting = createCastingStateSet(shaderManager);
+        const osg::ref_ptr<osg::Callback> drawScene = createDrawSceneCallback(scene);
 
         for (size_t i = 0; i < mSlots.size(); ++i)
         {

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <vector>
 
+#include <osg/Callback>
 #include <osg/Camera>
 #include <osg/Group>
 #include <osg/Matrixf>
@@ -49,6 +50,12 @@ namespace SceneUtil
         void setDefaults(osg::StateSet* stateset) const;
 
         void apply(osg::StateSet* stateset, const osg::Matrixf& viewMatrix) const;
+
+        /// Draws nothing but depth, with holes where pictures have holes
+        static osg::ref_ptr<osg::StateSet> createCastingStateSet(Shader::ShaderManager& shaderManager);
+
+        /// Makes a camera draw the scene without being its parent
+        static osg::ref_ptr<osg::Callback> createDrawSceneCallback(osg::Group* scene);
 
         /// Attach to the object that holds a lamp. A lamp's own casing must not block its light.
         static void excludeFromLampShadows(osg::Node* node);

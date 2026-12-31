@@ -239,7 +239,7 @@ namespace MWRender
             made.mLength = roll(0.9f, 2.1f);
             made.mRaise = roll(0.10f, 0.42f);
             made.mBend = roll(0.55f, 1.35f);
-            made.mOut = roll(0.02f, 0.28f);
+            made.mOut = roll(0.f, 0.20f);
             made.mTurn = roll(-0.35f, 0.75f);
             made.mBeat = roll(0.4f, 1.f);
             for (int side = 0; side < 2; ++side)

@@ -196,10 +196,8 @@ namespace MWMechanics::Strikes
         else if (!attacker.isEmpty())
         {
             const osg::Vec3f eyes = getEyes(attacker);
-            // The player hits where the player looks
-            const osg::Vec3f reach = attacker == player
-                ? world->getRenderingManager()->getCamera()->getOrient() * osg::Vec3d(0, 260, 0)
-                : facing(attacker) * osg::Vec3d(0, 200, 0);
+            // They hit where they look
+            const osg::Vec3f reach = facing(attacker) * osg::Vec3d(0, 260, 0);
             const MWPhysics::RayCastingResult found = world->getRayCasting()->castRay(
                 eyes, eyes + reach, { attacker }, { victim }, MWPhysics::CollisionType_Actor);
             if (found.mHit)
@@ -289,9 +287,7 @@ namespace MWMechanics::Strikes
             return;
         MWBase::World* const world = MWBase::Environment::get().getWorld();
         const osg::Vec3f eyes = getEyes(attacker);
-        const osg::Quat turned = attacker == getPlayer()
-            ? world->getRenderingManager()->getCamera()->getOrient()
-            : facing(attacker);
+        const osg::Quat turned = facing(attacker);
         const float reach = std::min(getMeleeWeaponReach(attacker, weapon) * 0.85f, 150.f);
         const osg::Vec3f towards = turned * osg::Vec3d(0, 1, 0);
         const MWPhysics::RayCastingResult found = world->getRayCasting()->castRay(eyes, eyes + towards * reach,

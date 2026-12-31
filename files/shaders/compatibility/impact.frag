@@ -15,6 +15,7 @@ varying vec4 flyColour;
 varying vec4 flyMore;
 varying vec3 flyView;
 varying float flySize;
+varying float flyThin;
 
 // How hot things glow
 vec3 heat(float t)
@@ -71,8 +72,12 @@ void main()
         vec2 body = flyAt * vec2(1.0 + 0.35 * max(flyAt.y, 0.0), 0.9) + warp * vec2(0.9, 0.5);
         float shape = max(1.0 - length(body), 0.0);
         float left = shape * (0.22 + 1.75 * lick) - age * 0.50 * (1.25 - lick);
+        // close to the eyes only its licking edges stay
+        left -= flyThin * (0.05 + 0.20 * (1.0 - lick));
         float cover = smoothstep(0.0, 0.30, left) * (1.0 - smoothstep(0.85, 1.0, length(flyAt))) * soft * close * flyColour.a * smoothstep(0.0, 0.06, age);
         float warm = clamp(left * 1.15 + 0.22 * (1.0 - age), 0.0, 1.0);
+        warm *= 1.0 - 0.27 * flyThin;
+        cover *= 1.0 - 0.25 * flyThin;
         vec3 colour = heat(warm) * 1.12;
         // young flames mostly add light, old ones turn into smoke
         result = vec4(colour * cover, cover * (0.42 + 0.45 * age));

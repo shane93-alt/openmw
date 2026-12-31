@@ -10,6 +10,7 @@ varying vec4 flyColour;
 varying vec4 flyMore;       // age from 0 to 1, chance, seconds, kind
 varying vec3 flyView;
 varying float flySize;
+varying float flyThin;
 
 void main()
 {
@@ -19,6 +20,16 @@ void main()
     vec4 middle = gl_ModelViewMatrix * gl_Vertex;
     float far = length(middle.xyz);
     vec4 colour = gl_Color;
+    float thin = 0.0;
+
+    // right in front of the eyes, clouds and flames stay small and thin, so that one can see past them
+    if ((kind > 0.5 && kind < 1.5) || (kind > 2.5 && kind < 4.5))
+    {
+        float by = 1.0 - smoothstep(70.0, 260.0, far);
+        size = mix(size, min(size, far * 0.13), by);
+        if (kind > 2.5 && kind < 3.5) thin = by;
+        else colour.a *= mix(1.0, 0.55, by);
+    }
 
     // nothing gets smaller than a dot, it only gets fainter
     float dots = size * gl_ProjectionMatrix[1][1] * 0.5 * screenRes.y / max(far, 1.0);
@@ -56,5 +67,6 @@ void main()
     flyMore = vec4(gl_MultiTexCoord2.xyz, kind);
     flyView = middle.xyz;
     flySize = size;
+    flyThin = thin;
     gl_Position = viewToClip(middle);
 }

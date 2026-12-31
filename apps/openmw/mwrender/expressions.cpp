@@ -215,7 +215,7 @@ namespace MWRender
                     corner * 0.10f + cheek * 0.055f + under * 0.05f);
                 put(Expressions::Sad, 0.f, 0.f, -corner * 0.085f + inner * 0.115f - outer * 0.05f + chin * 0.02f);
                 put(Expressions::Anger, -side * inner * 0.06f, -inner * 0.03f,
-                    -inner * 0.16f + outer * 0.02f + nose * 0.05f - corner * 0.045f + under * 0.03f);
+                    -inner * 0.125f + outer * 0.02f + nose * 0.05f - corner * 0.045f + under * 0.03f);
                 put(Expressions::Raised, 0.f, 0.f, brow * 0.14f);
                 put(Expressions::Pain, side * corner * 0.10f, corner * 0.05f - cheek * 0.02f,
                     corner * 0.02f - inner * 0.11f + cheek * 0.05f + under * 0.07f + upper * 0.045f);

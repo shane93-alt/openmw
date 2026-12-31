@@ -31,6 +31,7 @@
 #include "npcstats.hpp"
 #include "pathfinding.hpp"
 #include "spellcasting.hpp"
+#include "strikes.hpp"
 #include "spellresistance.hpp"
 
 namespace
@@ -147,6 +148,8 @@ namespace MWMechanics
             else if (skill == ESM::Skill::HeavyArmor)
                 sndMgr->playSound3D(blocker, ESM::RefId::stringRefId("Heavy Armor Hit"), 1.0f, 1.0f);
 
+            Strikes::blocked(attacker, blocker, weapon);
+
             // Reduce shield durability by incoming damage
             int shieldhealth = shield->getClass().getItemHealth(*shield);
 
@@ -222,7 +225,8 @@ namespace MWMechanics
     }
 
     void projectileHit(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim, MWWorld::Ptr weapon,
-        const MWWorld::Ptr& projectile, const osg::Vec3f& hitPosition, float attackStrength, float attackWindUp)
+        const MWWorld::Ptr& projectile, const osg::Vec3f& hitPosition, float attackStrength, float attackWindUp,
+        const osg::Vec3f& flight)
     {
         MWBase::World* world = MWBase::Environment::get().getWorld();
         const MWWorld::Store<ESM::GameSetting>& gmst = world->getStore().get<ESM::GameSetting>();
@@ -308,6 +312,7 @@ namespace MWMechanics
                 }
             }
 
+            Strikes::hit(attacker, victim, projectile, hitPosition, 0, attackStrength, damage, true, &flight);
             MWBase::Environment::get().getLuaManager()->onHit(attacker, victim, weapon, projectile, 0, attackStrength,
                 attackWindUp, damage, true, hitPosition, true, MWMechanics::DamageSourceType::Ranged);
         }

@@ -42,6 +42,9 @@ namespace Settings
         SettingValue<bool> mBodyMotion{ mIndex, "Game", "body motion" };
         SettingValue<bool> mBodiesFall{ mIndex, "Game", "bodies fall" };
         SettingValue<bool> mFootprints{ mIndex, "Game", "footprints" };
+        SettingValue<bool> mBloodAndSparks{ mIndex, "Game", "blood and sparks" };
+        SettingValue<bool> mLivingSpells{ mIndex, "Game", "living spells" };
+        SettingValue<bool> mWeightInHits{ mIndex, "Game", "weight in hits" };
         SettingValue<bool> mSmallThingsInTheAir{ mIndex, "Game", "small things in the air" };
         SettingValue<bool> mBoatsRock{ mIndex, "Game", "boats rock" };
         SettingValue<bool> mLivingTalk{ mIndex, "Game", "living conversations" };

@@ -72,6 +72,7 @@ uniform float actorFade;
 centroid varying vec4 passColor;
 varying float rmFur;
 uniform vec4 gazeAt;
+uniform vec4 stain;             // blood, frost, soot
 
 #if !PER_PIXEL_LIGHTING
 centroid varying vec3 shadedLighting;
@@ -125,6 +126,13 @@ uniform float softFalloffDepth;
 uniform sampler2D orthoDepthMap;
 varying vec3 orthoDepthMapCoord;
 #endif
+
+float rsDot(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }
+float rsBlotch(vec2 p)
+{
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(rsDot(i), rsDot(i + vec2(1.0, 0.0)), f.x), mix(rsDot(i + vec2(0.0, 1.0)), rsDot(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 #if @groundMap
 uniform sampler2D groundMap;
@@ -509,6 +517,35 @@ vec2 screenCoords = gl_FragCoord.xy / screenRes;
         gl_FragData[0].xyz = mix(gl_FragData[0].xyz, rmPaint, rmEye);
         rmM.skin *= 1.0 - rmEye; rmM.smoothness = mix(rmM.smoothness, 0.93, rmEye); rmM.weave = 0.0; rmM.grain = 0.0;
         viewNormal = normalize(mix(viewNormal, normalize(gl_NormalMatrix * passNormal), rmEye));
+    }
+#endif
+#if RM_MATERIAL && @diffuseMap
+    if (max(stain.x, max(stain.y, stain.z)) > 0.004)
+    {
+        vec2 rsAt = rmUV * 11.0 + 3.7;
+        float rsBig = rsBlotch(rsAt), rsSmall = rsBlotch(rsAt * 3.3 + 7.1), rsFine = rsBlotch(rsAt * 11.0 + 1.3);
+        float rsAll = rsBig * 0.50 + rsSmall * 0.33 + rsFine * 0.17;
+        if (stain.z > 0.004)
+        {
+            float rsSoot = smoothstep(0.78 - 0.70 * stain.z, 1.02 - 0.55 * stain.z, rsAll);
+            gl_FragData[0].xyz *= mix(vec3(1.0), vec3(0.16, 0.145, 0.135), rsSoot * 0.92);
+            rmM.smoothness *= 1.0 - 0.6 * rsSoot; rmM.metal *= 1.0 - 0.8 * rsSoot; rmM.skin *= 1.0 - 0.5 * rsSoot;
+        }
+        if (stain.x > 0.004)
+        {
+            float rsEdge = mix(0.86, 0.36, sqrt(clamp(stain.x, 0.0, 1.0)));
+            float rsBlood = smoothstep(rsEdge, rsEdge + 0.05, rsAll);
+            float rsThick = smoothstep(rsEdge + 0.03, rsEdge + 0.22, rsAll);
+            gl_FragData[0].xyz = mix(gl_FragData[0].xyz, gl_FragData[0].xyz * vec3(0.42, 0.07, 0.06) + vec3(0.050, 0.003, 0.002), rsBlood * 0.94);
+            gl_FragData[0].xyz *= 1.0 - 0.45 * rsThick;
+            rmM.smoothness = mix(rmM.smoothness, 0.78, rsBlood); rmM.metal *= 1.0 - rsBlood; rmM.skin *= 1.0 - 0.8 * rsBlood; rmM.weave *= 1.0 - 0.8 * rsBlood;
+        }
+        if (stain.y > 0.004)
+        {
+            float rsIce = smoothstep(0.85 - 0.80 * stain.y, 1.05 - 0.62 * stain.y, rsAll);
+            gl_FragData[0].xyz = mix(gl_FragData[0].xyz, vec3(0.62, 0.74, 0.84) * (0.75 + 0.35 * rsFine), rsIce * 0.82);
+            rmM.smoothness = mix(rmM.smoothness, 0.66, rsIce); rmM.metal *= 1.0 - rsIce; rmM.skin *= 1.0 - rsIce; rmM.weave *= 1.0 - rsIce;
+        }
     }
 #endif
 #if PER_PIXEL_LIGHTING && RM_SURFACE

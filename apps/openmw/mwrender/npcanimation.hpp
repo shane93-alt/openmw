@@ -50,6 +50,8 @@ namespace MWRender
 
         // Bounded Parts
         PartHolderPtr mObjectParts[ESM::PRT_Count];
+        std::array<Stain, ESM::PRT_Count> mPartStains;
+        std::array<std::string, ESM::PRT_Count> mStainedModels;
         std::array<MWSound::Sound*, ESM::PRT_Count> mSounds;
 
         const ESM::NPC* mNpc;
@@ -115,6 +117,7 @@ namespace MWRender
 
     protected:
         void addControllers() override;
+        void updateStains(float duration) override;
         bool wantsBodyMotion() const override;
         osg::Vec2f getHeadLife() const override;
         bool isArrowAttached() const override;
@@ -134,6 +137,9 @@ namespace MWRender
             Resource::ResourceSystem* resourceSystem, bool disableSounds = false, ViewMode viewMode = VM_Normal,
             float firstPersonFieldOfView = 55.f);
         virtual ~NpcAnimation();
+
+        void stain(const osg::Vec3f& position, const osg::Vec4f& amount) override;
+        void stainWeapon(const osg::Vec4f& amount) override;
 
         void enableHeadAnimation(bool enable) override;
 

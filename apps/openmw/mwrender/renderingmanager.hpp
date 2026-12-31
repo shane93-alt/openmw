@@ -103,6 +103,7 @@ namespace MWRender
     class Pathgrid;
     class Camera;
     class Airborne;
+    class Impacts;
     class RideWaves;
     class Water;
     class TerrainStorage;
@@ -258,6 +259,9 @@ namespace MWRender
         void setWind(float wind);
 
         /// @param position where the foot is, and @param yaw where it points
+        /// Blood, sparks and spells. nullptr if there are none.
+        Impacts* getImpacts();
+        bool isRaining() const;
         void addFootprint(const osg::Vec3f& position, float yaw, float size, bool left);
 
         /// While two people talk, time stands still for everything but the talk itself. Let people around go on
@@ -363,6 +367,8 @@ namespace MWRender
         std::unique_ptr<Objects> mObjects;
         std::unique_ptr<Water> mWater;
         std::unique_ptr<RideWaves> mRideWaves;
+        std::unique_ptr<Impacts> mImpacts;
+        bool mImpactsFailed = false;
         std::unique_ptr<Airborne> mAirborne;
         bool mAirborneFailed = false;
         void updateAirborne(float dt);

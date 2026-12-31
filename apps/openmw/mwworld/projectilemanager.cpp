@@ -51,6 +51,7 @@
 #include "../mwmechanics/combat.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/spellcasting.hpp"
+#include "../mwmechanics/strikes.hpp"
 
 #include "../mwrender/animation.hpp"
 #include "../mwrender/renderingmanager.hpp"
@@ -267,6 +268,13 @@ namespace MWWorld
         float mRotateSpeed;
     };
 
+    /// Only the place is left of it
+    static void hidePicture(osg::Group* node)
+    {
+        for (unsigned int i = 0; i < node->getNumChildren(); ++i)
+            node->getChild(i)->setNodeMask(0);
+    }
+
     void ProjectileManager::createModel(State& state, VFS::Path::NormalizedView model, const osg::Vec3f& pos,
         const osg::Quat& orient, bool rotate, bool createLight, osg::Vec4 lightDiffuseColor,
         VFS::Path::NormalizedView texture)
@@ -408,6 +416,8 @@ namespace MWWorld
 
         VFS::Path::Normalized model = ptr.getClass().getCorrectedModel(ptr);
         createModel(state, model, pos, orient, true, true, lightDiffuseColor, texture);
+        if (MWMechanics::Strikes::flies(state.mNode, state.mEffects))
+            hidePicture(state.mNode);
 
         MWBase::SoundManager* sndMgr = MWBase::Environment::get().getSoundManager();
         for (const auto& soundid : state.mSoundIds)
@@ -626,8 +636,11 @@ namespace MWWorld
             if (projectile->getHitWater())
                 mRendering->emitWaterRipple(hitPosition);
 
+            const osg::Vec3f flight = projectileState.mVelocity;
+            if (target.isEmpty() && !projectile->getHitWater())
+                MWMechanics::Strikes::landed(hitPosition, flight);
             MWMechanics::projectileHit(caster, target, bow, projectileRef.getPtr(), hitPosition,
-                projectileState.mAttackStrength, projectileState.mAttackWindUp);
+                projectileState.mAttackStrength, projectileState.mAttackWindUp, flight);
             projectileState.mToDelete = true;
         }
 
@@ -846,6 +859,8 @@ namespace MWWorld
             osg::Vec4 lightDiffuseColor = getMagicBoltLightDiffuseColor(state.mEffects);
             createModel(state, model, osg::Vec3f(esm.mPosition), osg::Quat(esm.mOrientation), true, true,
                 lightDiffuseColor, texture);
+            if (MWMechanics::Strikes::flies(state.mNode, state.mEffects))
+                hidePicture(state.mNode);
             state.mProjectileId = mPhysics->addProjectile(state.getCaster(), osg::Vec3f(esm.mPosition), model, true);
 
             MWBase::SoundManager* sndMgr = MWBase::Environment::get().getSoundManager();

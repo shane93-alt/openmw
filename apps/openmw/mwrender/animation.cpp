@@ -1341,6 +1341,13 @@ namespace MWRender
 
     osg::Vec3f Animation::runAnimation(float duration)
     {
+        const float real = duration;
+        if (mHold > 0.f)
+        {
+            const float held = std::min(mHold, duration);
+            mHold -= held;
+            duration -= held * 0.93f;
+        }
         osg::Vec3f movement(0.f, 0.f, 0.f);
         AnimStateMap::iterator stateiter = mStates.begin();
         while (stateiter != mStates.end())
@@ -1456,9 +1463,10 @@ namespace MWRender
         }
 
         if (mBodyMotion != nullptr)
-            updateBodyMotion(duration);
+            updateBodyMotion(real);
         if (mBodyFall != nullptr)
-            updateBodyFall(duration);
+            updateBodyFall(real);
+        updateStains(real);
 
         return movement;
     }
@@ -2058,6 +2066,97 @@ namespace MWRender
                 normal = result.mHitNormal;
                 return true;
             });
+    }
+
+    namespace
+    {
+        class StainCallback : public SceneUtil::StateSetUpdater
+        {
+        public:
+            explicit StainCallback(std::shared_ptr<osg::Vec4f> amount)
+                : mAmount(std::move(amount))
+            {
+            }
+
+            void setDefaults(osg::StateSet* stateset) override
+            {
+                stateset->addUniform(new osg::Uniform("stain", osg::Vec4f()));
+            }
+
+            void apply(osg::StateSet* stateset, osg::NodeVisitor* /*nv*/) override
+            {
+                stateset->getUniform("stain")->set(*mAmount);
+            }
+
+        private:
+            std::shared_ptr<osg::Vec4f> mAmount;
+        };
+    }
+
+    bool Animation::Stain::isClean() const
+    {
+        return mAmount == nullptr || std::max({ mAmount->x(), mAmount->y(), mAmount->z() }) <= 0.f;
+    }
+
+    void Animation::Stain::add(const osg::Vec4f& amount)
+    {
+        if (mAmount == nullptr)
+            mAmount = std::make_shared<osg::Vec4f>();
+        for (int i = 0; i < 3; ++i)
+            (*mAmount)[i] = std::min((*mAmount)[i] + amount[i], 1.f);
+    }
+
+    void Animation::Stain::show(osg::Node* node)
+    {
+        if (mAmount == nullptr || node == nullptr || mNode.get() == node)
+            return;
+        node->addCullCallback(new StainCallback(mAmount));
+        mNode = node;
+    }
+
+    void Animation::Stain::fade(float duration, float wash)
+    {
+        if (isClean())
+            return;
+        osg::Vec4f& amount = *mAmount;
+        amount.x() = std::max(amount.x() - duration * (0.0035f + 0.05f * wash), 0.f);
+        amount.y() = std::max(amount.y() - duration * (0.07f + 0.2f * wash), 0.f);
+        amount.z() = std::max(amount.z() - duration * (0.006f + 0.04f * wash), 0.f);
+    }
+
+    float Animation::getWash() const
+    {
+        if (mPtr.isEmpty() || !mPtr.isInCell())
+            return 0.f;
+        MWBase::World* const world = MWBase::Environment::get().getWorld();
+        if (world->isSwimming(mPtr))
+            return 6.f;
+        return mPtr.getCell()->isExterior() && world->getRenderingManager()->isRaining() ? 0.5f : 0.f;
+    }
+
+    void Animation::stain(const osg::Vec3f& /*position*/, const osg::Vec4f& amount)
+    {
+        // Spread over all of it there is less in every place
+        mStain.add(osg::Vec4f(amount.x() * 0.45f, amount.y(), amount.z(), 0.f));
+    }
+
+    void Animation::updateStains(float duration)
+    {
+        if (mStain.isClean())
+            return;
+        mStain.show(mObjectRoot.get());
+        mStain.fade(duration, getWash());
+    }
+
+    void Animation::struck(const osg::Vec3f& push, float amount, float height)
+    {
+        if (mBodyMotion == nullptr || mPtr.isEmpty())
+            return;
+        const float yaw = mPtr.getRefData().getPosition().rot[2];
+        const float c = std::cos(yaw);
+        const float s = std::sin(yaw);
+        mBodyMotion->struck(
+            osg::Vec3f(push.x() * c - push.y() * s, push.x() * s + push.y() * c, push.z()), amount, height);
     }
 
     void Animation::leaveFootprint(bool left)

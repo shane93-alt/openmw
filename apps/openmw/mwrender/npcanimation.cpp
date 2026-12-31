@@ -752,6 +752,125 @@ namespace MWRender
         return ret;
     }
 
+    void NpcAnimation::stain(const osg::Vec3f& position, const osg::Vec4f& amount)
+    {
+        // How high up each part sits, and on which side
+        struct Place
+        {
+            float mHeight;
+            float mSide;
+        };
+        const auto place = [](int part) -> Place {
+            switch (part)
+            {
+                case ESM::PRT_Head:
+                case ESM::PRT_Hair:
+                    return { 0.94f, 0.f };
+                case ESM::PRT_Neck:
+                    return { 0.86f, 0.f };
+                case ESM::PRT_Cuirass:
+                    return { 0.72f, 0.f };
+                case ESM::PRT_Groin:
+                    return { 0.52f, 0.f };
+                case ESM::PRT_Skirt:
+                    return { 0.40f, 0.f };
+                case ESM::PRT_RPauldron:
+                    return { 0.80f, 1.f };
+                case ESM::PRT_LPauldron:
+                    return { 0.80f, -1.f };
+                case ESM::PRT_RUpperarm:
+                    return { 0.74f, 1.f };
+                case ESM::PRT_LUpperarm:
+                    return { 0.74f, -1.f };
+                case ESM::PRT_RForearm:
+                    return { 0.62f, 1.f };
+                case ESM::PRT_LForearm:
+                    return { 0.62f, -1.f };
+                case ESM::PRT_RWrist:
+                case ESM::PRT_RHand:
+                    return { 0.52f, 1.f };
+                case ESM::PRT_LWrist:
+                case ESM::PRT_LHand:
+                    return { 0.52f, -1.f };
+                case ESM::PRT_RLeg:
+                    return { 0.42f, 1.f };
+                case ESM::PRT_LLeg:
+                    return { 0.42f, -1.f };
+                case ESM::PRT_RKnee:
+                    return { 0.28f, 1.f };
+                case ESM::PRT_LKnee:
+                    return { 0.28f, -1.f };
+                case ESM::PRT_RAnkle:
+                    return { 0.11f, 1.f };
+                case ESM::PRT_LAnkle:
+                    return { 0.11f, -1.f };
+                case ESM::PRT_RFoot:
+                    return { 0.03f, 1.f };
+                case ESM::PRT_LFoot:
+                    return { 0.03f, -1.f };
+                default:
+                    return { -5.f, 0.f };
+            }
+        };
+        const ESM::Position& stands = mPtr.getRefData().getPosition();
+        const osg::Vec3f from = position - stands.asVec3();
+        const float tall = std::max(MWBase::Environment::get().getWorld()->getHalfExtents(mPtr).z() * 2.f, 1.f);
+        const float height = std::clamp(from.z() / tall, 0.f, 1.f);
+        const float across = from.x() * std::cos(stands.rot[2]) - from.y() * std::sin(stands.rot[2]);
+        const float side = std::clamp(across / 9.f, -1.f, 1.f);
+        for (int part = 0; part < ESM::PRT_Count; ++part)
+        {
+            const auto [h, s] = place(part);
+            if (h < 0.f)
+                continue;
+            float share = 1.f;
+            if (amount.w() <= 0.f)
+            {
+                const float away = (height - h) / 0.13f;
+                share = std::exp(-away * away) * (s == 0.f ? 1.f : std::clamp(0.45f + 0.75f * s * side, 0.f, 1.f));
+                // and it runs down
+                if (height > h)
+                    share = std::max(share, 0.35f * std::exp(-(height - h) / 0.3f) * (s == 0.f ? 1.f : 0.6f));
+                if (part == ESM::PRT_Hair)
+                    share *= 0.4f;
+            }
+            if (share > 0.03f)
+                mPartStains[part].add(amount * share);
+        }
+    }
+
+    void NpcAnimation::stainWeapon(const osg::Vec4f& amount)
+    {
+        const PartHolder* const part = mObjectParts[ESM::PRT_Weapon].get();
+        if (part == nullptr)
+            return;
+        // Another weapon is still clean
+        Stain& stain = mPartStains[ESM::PRT_Weapon];
+        if (mStainedModels[ESM::PRT_Weapon] != part->getModel().value())
+        {
+            stain = Stain();
+            mStainedModels[ESM::PRT_Weapon] = part->getModel().value();
+        }
+        stain.add(amount);
+    }
+
+    void NpcAnimation::updateStains(float duration)
+    {
+        float wash = -1.f;
+        for (int i = 0; i < ESM::PRT_Count; ++i)
+        {
+            Stain& stain = mPartStains[i];
+            if (stain.isClean())
+                continue;
+            if (wash < 0.f)
+                wash = getWash();
+            if (const PartHolder* const part = mObjectParts[i].get())
+                if (i != ESM::PRT_Weapon || mStainedModels[i] == part->getModel().value())
+                    stain.show(part->getNode().get());
+            stain.fade(duration, wash);
+        }
+    }
+
     void NpcAnimation::removeIndividualPart(ESM::PartReferenceType type)
     {
         mPartPriorities[type] = 0;

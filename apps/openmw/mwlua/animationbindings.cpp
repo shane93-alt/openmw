@@ -332,6 +332,10 @@ namespace MWLua
                       context.mLuaManager->addAction(
                           [model = VFS::Path::Normalized(model), texture = std::move(texture), worldPos, scale,
                               magicVfx, useAmbientLight, vfxId = std::move(vfxId), loop]() {
+                              // There is better blood now
+                              if (model.value().find("bloodsplat") != std::string::npos
+                                  && MWBase::Environment::get().getWorld()->getRenderingManager()->getImpacts() != nullptr)
+                                  return;
                               MWBase::Environment::get().getWorld()->spawnEffect(
                                   model, texture, worldPos, scale, magicVfx, useAmbientLight, vfxId, loop);
                           },

@@ -49,6 +49,10 @@ set(SHADER_FILES
     compatibility/groundcover.vert
     compatibility/airborne.vert
     compatibility/airborne.frag
+    compatibility/impact.vert
+    compatibility/impact.frag
+    compatibility/mark.vert
+    compatibility/mark.frag
     compatibility/motion.vert
     compatibility/motion.frag
     compatibility/groundcover.frag

@@ -1,4 +1,5 @@
 #include "spellcasting.hpp"
+#include "strikes.hpp"
 
 #include <components/esm3/loadench.hpp>
 #include <components/esm3/loadmgef.hpp>
@@ -60,6 +61,10 @@ namespace MWMechanics
                 continue; // Don't play explosion for touch spells on non-activatable objects except when spell is from
                           // a projectile enchantment or ExplodeSpell
 
+            // There is less need for an orb when things really burn
+            const bool shown = Strikes::explodes(
+                *effect, mHitPosition, effectInfo.mData.mArea * static_cast<float>(Constants::UnitsPerFoot));
+
             // Spawn the explosion orb effect
             const ESM::Static* areaStatic;
             if (!effect->mArea.empty())
@@ -71,12 +76,12 @@ namespace MWMechanics
 
             if (effectInfo.mData.mArea <= 0)
             {
-                if (effectInfo.mData.mRange == ESM::RT_Target)
+                if (effectInfo.mData.mRange == ESM::RT_Target && !shown)
                     world->spawnEffect(Misc::ResourceHelpers::correctMeshPath(areaStatic->mModel.getNormalized()),
                         texture, mHitPosition, 1.0f);
                 continue;
             }
-            else
+            else if (!shown)
                 world->spawnEffect(Misc::ResourceHelpers::correctMeshPath(areaStatic->mModel.getNormalized()), texture,
                     mHitPosition, static_cast<float>(effectInfo.mData.mArea * 2));
 
@@ -452,7 +457,11 @@ namespace MWMechanics
                 continue;
 
             MWRender::Animation* animation = MWBase::Environment::get().getWorld()->getAnimation(mCaster);
-            if (animation)
+            if (Strikes::cast(mCaster, *effect))
+            {
+                // Hands on fire say it all
+            }
+            else if (animation)
             {
                 animation->addEffect(
                     castStaticModel.value(), effect->mId.getRefIdString(), false, {}, effect->mParticle.getOriginal());
@@ -514,6 +523,10 @@ namespace MWMechanics
                 sndMgr->playSound3D(
                     target, store->get<ESM::Skill>().find(magicEffect.mData.mSchool)->mSchool->mHitSound, 1.0f, 1.0f);
         }
+
+        const bool goesOn = (magicEffect.mData.mFlags & ESM::MagicEffect::ContinuousVfx) != 0;
+        if ((playNonLooping || goesOn) && Strikes::takes(target, magicEffect, playNonLooping))
+            return;
 
         // Add VFX
         const ESM::Static* castStatic;

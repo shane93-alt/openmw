@@ -75,6 +75,9 @@
 #include "../mwgui/postprocessorhud.hpp"
 
 #include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/strikes.hpp"
+
+#include "../mwphysics/raycasting.hpp"
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/windowmanager.hpp"
@@ -100,6 +103,7 @@
 #include "util.hpp"
 #include "vismask.hpp"
 #include "airborne.hpp"
+#include "impacts.hpp"
 #include "ridewaves.hpp"
 #include "water.hpp"
 
@@ -455,6 +459,7 @@ namespace MWRender
         sceneRoot->getOrCreateStateSet()->addUniform(new osg::Uniform("distortionStrength", 0.f));
         sceneRoot->getOrCreateStateSet()->addUniform(new osg::Uniform("alpha", 1.f));
         sceneRoot->getOrCreateStateSet()->addUniform(new osg::Uniform("actorFade", 1.f));
+        sceneRoot->getOrCreateStateSet()->addUniform(new osg::Uniform("stain", osg::Vec4f()));
 
         resourceSystem->getSceneManager()->setUpNormalsRTForStateSet(sceneRoot->getOrCreateStateSet(), true);
 
@@ -1024,6 +1029,14 @@ namespace MWRender
         }
         updateRideWaves(dt);
         updateAirborne(paused ? 0.f : dt);
+        if (Impacts* const impacts = getImpacts())
+        {
+            const osg::Vec4f light = mSunLight->getAmbient() * 1.15f + mSunLight->getDiffuse() * 0.45f;
+            MWMechanics::Strikes::update(paused ? 0.f : dt);
+            impacts->update(paused ? 0.f : dt, mViewer->getFrameStamp()->getFrameNumber(),
+                osg::Vec3f(mCamera->getPosition()),
+                osg::Vec3f(std::max(light.x(), 0.1f), std::max(light.y(), 0.1f), std::max(light.z(), 0.1f)));
+        }
         // Cloth is heavy: a breeze only stirs it
         const float wind = mWater->hasSea() ? std::clamp(mSky->getBaseWindSpeed(), 0.f, 1.f) : 0.f;
         SceneUtil::setClothWind(osg::Vec3f(0.53f, -0.848f, 0.f) * (40.f + 620.f * wind) * (mWater->hasSea() ? 1.f : 0.f));
@@ -1408,12 +1421,15 @@ namespace MWRender
     void RenderingManager::notifyWorldSpaceChanged()
     {
         mEffectManager->clear();
+        if (mImpacts != nullptr)
+            mImpacts->clear();
         mWater->clearRipples();
     }
 
     void RenderingManager::clear()
     {
         mSky->setMoonColour(false);
+        MWMechanics::Strikes::clear();
 
         notifyWorldSpaceChanged();
         if (mObjectPaging)
@@ -1909,6 +1925,40 @@ namespace MWRender
         const float soft = mTerrainStorage->getSoftness(position, mGroundWorldspace);
         if (soft > 0.f)
             prints->add(position, yaw, size, soft, left);
+    }
+
+    Impacts* RenderingManager::getImpacts()
+    {
+        if (mImpacts == nullptr && !mImpactsFailed && Settings::game().mBloodAndSparks)
+        {
+            try
+            {
+                mImpacts = std::make_unique<Impacts>(mSceneRoot.get(),
+                    mResourceSystem->getSceneManager()->getShaderManager(), Mask_ParticleSystem, Mask_Lighting,
+                    [](const osg::Vec3f& from, const osg::Vec3f& to, Impacts::Surface& found) {
+                        const MWPhysics::RayCastingResult result
+                            = MWBase::Environment::get().getWorld()->getRayCasting()->castRay(from, to,
+                                MWPhysics::CollisionType_World | MWPhysics::CollisionType_HeightMap
+                                    | MWPhysics::CollisionType_Door);
+                        if (!result.mHit)
+                            return false;
+                        found.mPosition = result.mHitPos;
+                        found.mNormal = result.mHitNormal * (to - from) > 0.f ? -result.mHitNormal : result.mHitNormal;
+                        return true;
+                    });
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Error) << "No blood and no sparks: " << e.what();
+                mImpactsFailed = true;
+            }
+        }
+        return mImpacts.get();
+    }
+
+    bool RenderingManager::isRaining() const
+    {
+        return mSky->getRainRipplesEnabled() && mSky->getPrecipitationAlpha() > 0.2f;
     }
 
     void RenderingManager::updateAirborne(float dt)

@@ -64,6 +64,11 @@ namespace MWRender
 
         void update(float duration, const State& state, const GroundFinder& ground);
 
+        /// Somebody hits this body
+        /// @param push the way of the blow in the space of the actor
+        /// @param height from 0 at the feet to 1 at the top
+        void struck(const osg::Vec3f& push, float amount, float height);
+
     private:
         enum Bone
         {
@@ -105,6 +110,8 @@ namespace MWRender
         float mPitch = 0.f;
         float mDrop = 0.f;
         float mSpeed = 0.f;
+        osg::Vec3f mFlinch;
+        osg::Vec3f mFlinchSpeed;
         std::array<Leg, 2> mLegs;
         osg::Vec3f mLastPosition;
         float mLastYaw = 0.f;

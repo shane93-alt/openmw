@@ -142,7 +142,16 @@ namespace MWRender
         wm->showCrosshair(!wm->isGuiMode() && mShowCrosshair);
 
         if (!paused)
+        {
             updateFocalPointOffset(duration);
+            // A stiff spring that does not swing for long
+            for (float left = std::min(duration, 0.1f); left > 0.f; left -= 0.008f)
+            {
+                const float step = std::min(left, 0.008f);
+                mKickSpeed += (mKick * -260.f - mKickSpeed * 21.f) * step;
+                mKick += mKickSpeed * step;
+            }
+        }
         updatePosition();
     }
 
@@ -195,7 +204,7 @@ namespace MWRender
         // Adjust camera distance.
         mCameraDistance = mPreferredCameraDistance;
         osg::Quat orient
-            = osg::Quat(mPitch + mExtraPitch, osg::Vec3d(1, 0, 0)) * osg::Quat(mYaw + mExtraYaw, osg::Vec3d(0, 0, 1));
+            = osg::Quat(mPitch + mExtraPitch + mKick.x(), osg::Vec3d(1, 0, 0)) * osg::Quat(mYaw + mExtraYaw + mKick.y(), osg::Vec3d(0, 0, 1));
         osg::Vec3d offset = orient * osg::Vec3d(0.f, -mCameraDistance, 0.f);
         MWPhysics::RayCastingResult result
             = rayCasting->castSphere(focal, focal + offset, cameraObstacleLimit, mCollisionType);
@@ -210,8 +219,8 @@ namespace MWRender
 
     osg::Quat Camera::getOrient() const
     {
-        return osg::Quat(mRoll + mExtraRoll, osg::Vec3d(0, 1, 0)) * osg::Quat(mPitch + mExtraPitch, osg::Vec3d(1, 0, 0))
-            * osg::Quat(mYaw + mExtraYaw, osg::Vec3d(0, 0, 1));
+        return osg::Quat(mRoll + mExtraRoll + mKick.z(), osg::Vec3d(0, 1, 0)) * osg::Quat(mPitch + mExtraPitch + mKick.x(), osg::Vec3d(1, 0, 0))
+            * osg::Quat(mYaw + mExtraYaw + mKick.y(), osg::Vec3d(0, 0, 1));
     }
 
     void Camera::setMode(Mode newMode, bool force)

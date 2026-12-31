@@ -103,6 +103,16 @@ namespace MWRender
         }
     }
 
+    void BodyMotion::struck(const osg::Vec3f& push, float amount, float height)
+    {
+        // The top goes along with a high blow and folds over a low one
+        const float high = std::clamp((height - 0.45f) / 0.25f, -0.7f, 1.f);
+        const osg::Vec3f turning(-push.y() * high, push.x() * std::abs(high), -push.x() * 0.9f + (height > 0.5f ? 0.2f : 0.f) * push.y());
+        mFlinchSpeed += turning * (6.4f * amount);
+        for (int i = 0; i < 3; ++i)
+            mFlinchSpeed[i] = std::clamp(mFlinchSpeed[i], -9.f, 9.f);
+    }
+
     void BodyMotion::update(float duration, const State& state, const GroundFinder& ground)
     {
         if (duration <= 0.f)
@@ -159,14 +169,23 @@ namespace MWRender
 
         const osg::Vec3f right(1.f, 0.f, 0.f);
         const osg::Vec3f forward(0.f, 1.f, 0.f);
+        const osg::Vec3f upward(0.f, 0.f, 1.f);
+        for (float left = duration; left > 0.f; left -= 0.008f)
+        {
+            const float step = std::min(left, 0.008f);
+            mFlinchSpeed += (mFlinch * -135.f - mFlinchSpeed * 13.5f) * step;
+            mFlinch += mFlinchSpeed * step;
+        }
+        const osg::Quat flinch = turn(mFlinch.x() * 0.5f, right) * turn(mFlinch.y() * 0.5f, forward)
+            * turn(mFlinch.z() * 0.5f, upward);
         const float degree = sPi / 180.f;
 
         if (mBones[Spine1] != nullptr)
             mBones[Spine1]->mRotate = turn(chest * 0.55f * degree - mPitch * 0.6f, right)
-                * turn(mLean * 0.6f + across * 1.1f * degree, forward);
+                * turn(mLean * 0.6f + across * 1.1f * degree, forward) * flinch;
         if (mBones[Spine2] != nullptr)
             mBones[Spine2]->mRotate = turn(chest * 0.75f * degree - mPitch * 0.4f, right)
-                * turn(mLean * 0.4f + across * 0.9f * degree, forward);
+                * turn(mLean * 0.4f + across * 0.9f * degree, forward) * flinch;
         // Shoulders rise with the chest
         if (mBones[ClavicleL] != nullptr)
             mBones[ClavicleL]->mRotate = turn(chest * 1.5f * degree, forward);

@@ -68,6 +68,8 @@ namespace MWRender
         float getExtraPitch() const { return mExtraPitch; }
         float getExtraYaw() const { return mExtraYaw; }
         float getExtraRoll() const { return mExtraRoll; }
+        /// A push that the view swings back from
+        void kick(float pitch, float yaw, float roll) { mKickSpeed += osg::Vec3f(pitch, yaw, roll) * 26.f; }
         void setExtraPitch(float angle) { mExtraPitch = angle; }
         void setExtraYaw(float angle) { mExtraYaw = angle; }
         void setExtraRoll(float angle) { mExtraRoll = angle; }
@@ -138,6 +140,8 @@ namespace MWRender
         float mHeight;
         float mPitch, mYaw, mRoll;
         float mExtraPitch = 0, mExtraYaw = 0, mExtraRoll = 0;
+        osg::Vec3f mKick;
+        osg::Vec3f mKickSpeed;
         bool mLockPitch = false, mLockYaw = false;
         osg::Vec3d mPosition;
         osg::Matrixf mViewMatrix;

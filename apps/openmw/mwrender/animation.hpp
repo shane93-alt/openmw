@@ -233,6 +233,23 @@ namespace MWRender
         osg::ref_ptr<RotateController> mSpineController;
         osg::ref_ptr<RotateController> mRootController;
         std::unique_ptr<BodyMotion> mBodyMotion;
+        float mHold = 0.f;
+
+        /// Something that can get dirty
+        struct Stain
+        {
+            std::shared_ptr<osg::Vec4f> mAmount;
+            osg::observer_ptr<osg::Node> mNode;
+
+            bool isClean() const;
+            void add(const osg::Vec4f& amount);
+            void show(osg::Node* node);
+            void fade(float duration, float wash);
+        };
+        Stain mStain;
+        /// How fast water takes it off
+        float getWash() const;
+        virtual void updateStains(float duration);
         std::unique_ptr<BodyFall> mBodyFall;
         // Only who was seen alive can be seen falling
         bool mSeenAlive = false;
@@ -480,6 +497,18 @@ namespace MWRender
         /// Return a node with the specified name, or nullptr if not existing.
         /// @note The matching is case-insensitive.
         const osg::Node* getNode(std::string_view name) const;
+
+        /// Stops nearly still for a moment, like a weapon that met something
+        void hold(float seconds) { mHold = std::max(mHold, seconds); }
+
+        /// Gives way to a blow
+        /// @param push the way of the blow in the world
+        /// @param height from 0 at the feet to 1 at the top
+        void struck(const osg::Vec3f& push, float amount, float height);
+
+        /// @param amount blood, frost and soot from 0 to 1. The last one is above 0 if it covers all of the body.
+        virtual void stain(const osg::Vec3f& position, const osg::Vec4f& amount);
+        virtual void stainWeapon(const osg::Vec4f& /*amount*/) {}
 
         bool hasNode(std::string_view name) const { return getNode(name) != nullptr; }
 

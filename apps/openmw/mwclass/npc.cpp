@@ -44,6 +44,7 @@
 #include "../mwmechanics/npcstats.hpp"
 #include "../mwmechanics/setbaseaisetting.hpp"
 #include "../mwmechanics/spellcasting.hpp"
+#include "../mwmechanics/strikes.hpp"
 #include "../mwmechanics/weapontype.hpp"
 
 #include "../mwworld/actionopen.hpp"
@@ -580,8 +581,11 @@ namespace MWClass
 
         MWMechanics::applyFatigueLoss(ptr, weapon, attackStrength);
 
-        if (victim.isEmpty()) // Didn't hit anything
+        if (victim.isEmpty()) // Didn't hit anybody
+        {
+            MWMechanics::Strikes::missed(ptr, weapon, type, attackStrength);
             return;
+        }
 
         const MWWorld::Class& othercls = victim.getClass();
         MWMechanics::CreatureStats& otherstats = othercls.getCreatureStats(victim);
@@ -671,6 +675,7 @@ namespace MWClass
 
         MWMechanics::diseaseContact(victim, ptr);
 
+        MWMechanics::Strikes::hit(ptr, victim, weapon, hitPosition, type, attackStrength, damage, healthdmg);
         MWBase::Environment::get().getLuaManager()->onHit(ptr, victim, weapon, MWWorld::Ptr(), type, attackStrength,
             attackWindUp, damage, healthdmg, hitPosition, true, MWMechanics::DamageSourceType::Melee);
     }

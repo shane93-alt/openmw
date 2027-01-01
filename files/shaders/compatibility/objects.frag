@@ -255,7 +255,11 @@ vec2 screenCoords = gl_FragCoord.xy / screenRes;
 #if @diffuseParallax
     gl_FragData[0].a = 1.0;
 #else
-    gl_FragData[0].a *= coveragePreservingAlphaScale(diffuseMap, rmUV + offset);
+    // Our leaf pictures already keep their gaps when they get small; they are marked by the alpha of the smallest copy
+#ifdef RM_SURFACE
+    if (abs(rmMean.a - 0.902) > 0.006)
+#endif
+        gl_FragData[0].a *= coveragePreservingAlphaScale(diffuseMap, rmUV + offset);
 #endif
 #else
     gl_FragData[0] = vec4(1.0);

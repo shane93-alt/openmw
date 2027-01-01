@@ -32,6 +32,8 @@ varying float linearDepth;
 centroid varying vec3 shadedLighting;
 centroid varying vec3 passLighting;
 #include "lib/light/clamp.glsl"
+#include "lib/light/struct.glsl"
+uniform DirectionalLight sun;
 #endif
 
 varying vec3 passNormal;
@@ -132,12 +134,42 @@ void main(void)
     float scale = aOffset.w;
 
     mat4 rotation = rotation(aRotation);
-    vec4 displacedVertex = rotation * scale * gl_Vertex;
+    vec4 rmVertex = gl_Vertex;
+    vec3 rmNormal = gl_Normal.xyz;
+    bool rmBlade = false;
+#if @diffuseMap
+    // Grass of single blades: the normal says which way the edge lies from the middle, and which number the blade has.
+    // Further away there are fewer of them, and the ones that stay get wider, so that the ground stays as full.
+    rmBlade = gl_MultiTexCoord@diffuseMapUV.x > 2.0 && gl_MultiTexCoord@diffuseMapUV.x < 8.0;
+    if (rmBlade)
+    {
+        float rmAway = length((gl_ModelViewMatrix * vec4(position, 1.0)).xyz);
+        float rmKept = mix(1.0, 0.13, pow(clamp((rmAway - 700.0) / 4300.0, 0.0, 1.0), 0.62));
+        rmKept *= 1.0 - smoothstep(@groundcoverFadeStart, @groundcoverFadeEnd, rmAway);
+        float rmGrown = clamp((rmKept - gl_Normal.z) / 0.05 + 0.001, 0.0, 1.0);
+        float rmWide = min(pow(max(rmKept, 0.05), -0.62), 3.6);
+        rmVertex.xy += gl_Normal.xy * (rmWide * (0.35 + 0.65 * rmGrown) - 1.0);
+        rmVertex.z = mix(-4.0, rmVertex.z, rmGrown);
+        if (rmGrown <= 0.0)
+            rmVertex.xyz = vec3(0.0, 0.0, -4.0);
+        // a blade takes most of its light from above, whichever way it is turned
+        vec2 rmEdge = gl_Normal.xy / max(length(gl_Normal.xy), 1e-5) * (fract(gl_MultiTexCoord@diffuseMapUV.x * 8.0) < 0.5 ? -1.0 : 1.0);
+        rmNormal = normalize(vec3(-rmEdge.y * 0.55, rmEdge.x * 0.55, 0.85));
+    }
+#endif
+    vec4 displacedVertex = rotation * scale * rmVertex;
 
     displacedVertex = vec4(displacedVertex.xyz + position, 1.0);
 
     vec4 worldPos = osg_ViewMatrixInverse * gl_ModelViewMatrix * displacedVertex;
-    worldPos.xy += groundcoverDisplacement(worldPos.xyz, gl_Vertex.z);
+#if @diffuseMap
+    // stones are drawn like grass, but no wind moves them. Their place in the picture tells them apart
+    bool rmStone = gl_MultiTexCoord@diffuseMapUV.x > 8.0;
+#else
+    bool rmStone = false;
+#endif
+    if (!rmStone)
+        worldPos.xy += groundcoverDisplacement(worldPos.xyz, rmBlade ? max(rmVertex.z, 0.0) : gl_Vertex.z);
     vec4 viewPos = osg_ViewMatrix * worldPos;
     passViewPos = viewPos.xyz;
     gl_ClipVertex = viewPos;
@@ -150,7 +182,7 @@ void main(void)
 
     linearDepth = getLinearDepth(gl_Position.z, viewPos.z);
 
-    passNormal = rotation3(rotation) * gl_Normal.xyz;
+    passNormal = rotation3(rotation) * rmNormal;
     normalToViewMatrix = gl_NormalMatrix;
 #if @normalMap
     normalToViewMatrix *= generateTangentSpace(gl_MultiTexCoord7.xyzw * rotation, passNormal);
@@ -177,8 +209,30 @@ void main(void)
     vec3 sunDiffuse, sunAmbient, unusedSpecular1, pointDiffuse, pointAmbient, unusedSpecular2;
     directionalLighting(viewDir, viewNormal, shininess, sunDiffuse, sunAmbient, unusedSpecular1);
     pointLighting(clipToScreen(gl_Position), viewDir, viewPos.xyz, viewNormal, shininess, pointDiffuse, pointAmbient, unusedSpecular2);
+    // Remaster: blades are thin. They take light from all round, glow when the sun is behind them, and no two clumps are quite alike
+    vec3 rmSun = normalize(sun.position.xyz);
+    float rmThrough = pow(max(dot(viewDir, rmSun), 0.0), 4.0);
+    sunDiffuse = sun.diffuse.xyz * (0.46 + 0.28 * clamp(dot(viewNormal, rmSun), 0.0, 1.0) + 0.60 * rmThrough);
+    float rmClump = 0.5 + 0.25 * sin(position.x / 173.0 + 1.7 * sin(position.y / 211.0)) + 0.25 * sin(position.y / 97.0 + 2.3 * sin(position.x / 139.0));
+    vec3 rmTint = mix(vec3(0.84, 0.90, 0.86), vec3(1.16, 1.06, 0.92), rmClump);
+    sunDiffuse *= rmTint; sunAmbient *= rmTint;
+    if (rmStone)
+    {
+        // solid things have a bright and a dark side
+        sunDiffuse = sun.diffuse.xyz * max(dot(viewNormal, rmSun), 0.0);
+        sunAmbient *= (0.72 + 0.28 * passNormal.z) / rmTint;
+    }
     shadedLighting = pointDiffuse + pointAmbient + sunAmbient;
     passLighting = shadedLighting + sunDiffuse;
+    // no blade is brighter than the ground it grows on
+    if (!rmStone)
+    {
+        shadedLighting *= vec3(0.86, 0.80, 0.78); passLighting *= vec3(0.80, 0.735, 0.70);
+        if (rmBlade)
+        {
+            shadedLighting *= gl_Color.xyz; passLighting *= gl_Color.xyz;
+        }
+    }
     clampLighting(shadedLighting);
     clampLighting(passLighting);
 #endif

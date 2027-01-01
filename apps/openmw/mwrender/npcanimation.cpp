@@ -869,7 +869,8 @@ namespace MWRender
                     share *= 0.4f;
             }
             if (share > 0.03f)
-                mPartStains[part].add(amount * share);
+                mPartStains[part].add(
+                    amount * share, part == ESM::PRT_Head || part == ESM::PRT_Hair || part == ESM::PRT_Neck ? 0.22f : 0.55f);
         }
     }
 
@@ -885,7 +886,7 @@ namespace MWRender
             stain = Stain();
             mStainedModels[ESM::PRT_Weapon] = part->getModel().value();
         }
-        stain.add(amount);
+        stain.add(amount, 0.45f);
     }
 
     void NpcAnimation::updateStains(float duration)
@@ -901,7 +902,8 @@ namespace MWRender
             if (const PartHolder* const part = mObjectParts[i].get())
                 if (i != ESM::PRT_Weapon || mStainedModels[i] == part->getModel().value())
                     stain.show(part->getNode().get());
-            stain.fade(duration, wash);
+            // blood runs off a blade
+            stain.fade(duration * (i == ESM::PRT_Weapon ? 3.f : 1.f), wash);
         }
     }
 

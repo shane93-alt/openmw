@@ -2116,11 +2116,14 @@ namespace MWRender
             mAmount->w() = padded ? 1.f : 0.f;
     }
 
-    void Animation::Stain::add(const osg::Vec4f& amount)
+    void Animation::Stain::add(const osg::Vec4f& amount, float most)
     {
         if (mAmount == nullptr)
             mAmount = std::make_shared<osg::Vec4f>();
-        for (int i = 0; i < 3; ++i)
+        // What is stained already takes less and less: nobody ends up painted red
+        float& blood = mAmount->x();
+        blood += std::max(most - blood, 0.f) * std::min(amount.x() * 0.9f, 0.5f);
+        for (int i = 1; i < 3; ++i)
             (*mAmount)[i] = std::min((*mAmount)[i] + amount[i], 1.f);
     }
 

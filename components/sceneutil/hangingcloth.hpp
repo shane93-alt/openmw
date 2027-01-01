@@ -67,6 +67,8 @@ namespace SceneUtil
         std::array<float, sPoints> mLengthAround{};
         // how close every point may come to the thighs and the shins
         std::array<std::array<float, 4>, sPoints> mRoom{};
+        // and how far off the nearest of them it may be
+        std::array<float, sPoints> mFarthest{};
         std::vector<Follower> mFollowers;
         float mLegLength = 1.f;
 

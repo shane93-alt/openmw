@@ -38,7 +38,9 @@ void main()
 
     // only what faces the same way, more or less
     float flatness = abs(facing.z) / max(length(facing), 1e-12);
-    float fit = smoothstep(0.12, 0.4, flatness) * (1.0 - smoothstep(0.55, 1.0, abs(local.z)));
+    // and nothing that stands on it or lies there, like feet and the fallen
+    float fit = smoothstep(0.35, 0.65, flatness) * (1.0 - smoothstep(0.55, 1.0, abs(local.z)))
+        * (1.0 - smoothstep(4.0, 9.0, real.z));
 
     float chance = markMore.z, kind = markSize.z, whole = age / markMore.y;
     float fade = fit * markColour.a * (1.0 - smoothstep(0.7, 1.0, whole));

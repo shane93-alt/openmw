@@ -533,7 +533,13 @@ vec2 screenCoords = gl_FragCoord.xy / screenRes;
     }
     if (max(stain.x, max(stain.y, stain.z)) > 0.004)
     {
-        vec2 rsAt = rmUV * 11.0 + 3.7;
+        // Spots of the same size on everything: how far one goes on the surface for a step in the picture, in
+        // whole powers of two so that neighbouring triangles agree
+        vec3 rsPx = dFdx(passViewPos), rsPy = dFdy(passViewPos); vec2 rsUx = dFdx(rmUV), rsUy = dFdy(rmUV);
+        float rsDet = rsUx.x * rsUy.y - rsUx.y * rsUy.x; rsDet = abs(rsDet) < 1e-12 ? 1e-12 : rsDet;
+        vec2 rsLong = vec2(length(rsPx * rsUy.y - rsPy * rsUx.y), length(rsPy * rsUx.x - rsPx * rsUy.x)) / abs(rsDet);
+        rsLong = exp2(clamp(floor(log2(max(rsLong, vec2(1e-3))) + 0.5), 2.0, 9.0));
+        vec2 rsAt = rmUV * rsLong * 0.16 + 3.7;
         float rsBig = rsBlotch(rsAt), rsSmall = rsBlotch(rsAt * 3.3 + 7.1), rsFine = rsBlotch(rsAt * 11.0 + 1.3);
         float rsAll = rsBig * 0.50 + rsSmall * 0.33 + rsFine * 0.17;
         if (stain.z > 0.004)
@@ -544,8 +550,11 @@ vec2 screenCoords = gl_FragCoord.xy / screenRes;
         }
         if (stain.x > 0.004)
         {
-            float rsEdge = mix(0.86, 0.36, sqrt(clamp(stain.x, 0.0, 1.0)));
-            float rsBlood = smoothstep(rsEdge, rsEdge + 0.05, rsAll);
+            float rsEdge = mix(0.84, 0.47, sqrt(clamp(stain.x, 0.0, 1.0)));
+            float rsBlood = smoothstep(rsEdge, rsEdge + 0.04, rsAll);
+            // small drops beside the big spots
+            float rsDrop = rsBlotch(rsAt * 5.3 + 11.9);
+            rsBlood = max(rsBlood, smoothstep(0.0, 0.05, rsDrop - mix(0.95, 0.80, clamp(stain.x * 1.6, 0.0, 1.0))) * 0.9);
             float rsThick = smoothstep(rsEdge + 0.03, rsEdge + 0.22, rsAll);
             gl_FragData[0].xyz = mix(gl_FragData[0].xyz, gl_FragData[0].xyz * vec3(0.42, 0.07, 0.06) + vec3(0.050, 0.003, 0.002), rsBlood * 0.94);
             gl_FragData[0].xyz *= 1.0 - 0.45 * rsThick;

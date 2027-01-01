@@ -245,7 +245,7 @@ namespace MWRender
             /// Cloth instead of skin
             void setPadded(bool padded);
             bool isPadded() const { return mAmount != nullptr && mAmount->w() > 0.f; }
-            void add(const osg::Vec4f& amount);
+            void add(const osg::Vec4f& amount, float most = 0.55f);
             void show(osg::Node* node);
             void fade(float duration, float wash);
         };

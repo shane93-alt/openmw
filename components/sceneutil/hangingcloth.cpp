@@ -187,6 +187,10 @@ namespace SceneUtil
                 const int point = at(a, d);
                 cloth->mLengthDown[point] = d > 0 ? (rest[point] - rest[at(a, d - 1)]).length() : 0.f;
                 cloth->mLengthAround[point] = (rest[at(a + 1, d)] - rest[point]).length();
+                float nearest = std::numeric_limits<float>::max();
+                for (const auto& [from, to] : bones)
+                    nearest = std::min(nearest, (rest[point] - nearestOn(from, to, rest[point])).length());
+                cloth->mFarthest[point] = nearest * 1.25f + thigh * (0.06f + 0.30f * d / (sDown - 1));
                 for (int i = 0; i < 4; ++i)
                     cloth->mRoom[point][i] = std::min(thick[i],
                         (rest[point] - nearestOn(bones[i].first, bones[i].second, rest[point])).length() * 0.92f);
@@ -223,7 +227,11 @@ namespace SceneUtil
         }
         mLastTime = time;
 
-        const osg::Vec3f wind = getClothWind(wanted[0], time) * (size * sStep * sStep);
+        // A robe is heavy and full of legs: wind presses it against them and lifts the lee side a little, no more
+        osg::Vec3f wind = getClothWind(wanted[0], time) * 0.42f;
+        if (const float strength = wind.length(); strength > 170.f)
+            wind *= 170.f / strength;
+        wind *= size * sStep * sStep;
         const int steps = jumped ? 12 : std::clamp(static_cast<int>(std::lround(passed / sStep)), 0, 4);
         const auto bones = bonesOf(world);
         for (int step = 0; step < steps; ++step)
@@ -241,7 +249,9 @@ namespace SceneUtil
                     if (const float length = speed.length(); length > fastest)
                         speed *= fastest / length;
                     mBefore[point] = mNow[point];
-                    mNow[point] += speed + wind + osg::Vec3f(0, 0, -sGravity * size * sStep * sStep);
+                    const osg::Vec3f facing = slope(mBefore, a, d);
+                    mNow[point] += speed + (facing * (wind * facing)) * 0.8f + wind * 0.2f
+                        + osg::Vec3f(0, 0, -sGravity * size * sStep * sStep);
                     mNow[point] = mNow[point] * (1.f - hold) + wanted[point] * hold;
                 }
             }
@@ -257,7 +267,7 @@ namespace SceneUtil
                         const osg::Vec3f down = mNow[point] - mNow[above];
                         const float length = down.length();
                         const float most = mLengthDown[point] * size * 1.02f;
-                        const float least = most * 0.55f;
+                        const float least = most * 0.84f;
                         if (length > most || (length < least && length > 1e-4f))
                         {
                             const osg::Vec3f wrong = down * ((length - std::clamp(length, least, most)) / length);
@@ -293,6 +303,21 @@ namespace SceneUtil
                             if (const float length = out.length(); length < room && length > 1e-4f)
                                 mNow[point] = inside + out * (room / length);
                         }
+                        // and never further off the legs than such a garment can be
+                        osg::Vec3f nearest;
+                        float shortest = std::numeric_limits<float>::max();
+                        for (const auto& [from, to] : bones)
+                        {
+                            const osg::Vec3f inside = nearestOn(from, to, mNow[point]);
+                            if (const float length = (mNow[point] - inside).length(); length < shortest)
+                            {
+                                shortest = length;
+                                nearest = inside;
+                            }
+                        }
+                        const float most = mFarthest[point] * size;
+                        if (shortest > most)
+                            mNow[point] = nearest + (mNow[point] - nearest) * (most / shortest);
                     }
                 }
             }

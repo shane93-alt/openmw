@@ -1038,8 +1038,10 @@ namespace MWRender
                 osg::Vec3f(std::max(light.x(), 0.1f), std::max(light.y(), 0.1f), std::max(light.z(), 0.1f)));
         }
         // Cloth is heavy: a breeze only stirs it
-        const float wind = mWater->hasSea() ? std::clamp(mSky->getBaseWindSpeed(), 0.f, 1.f) : 0.f;
-        SceneUtil::setClothWind(osg::Vec3f(0.53f, -0.848f, 0.f) * (40.f + 620.f * wind) * (mWater->hasSea() ? 1.f : 0.f));
+        // A room without water does not tell the water that we are indoors now, so ask the ground.
+        const bool outdoors = mGroundEnabled && mWater->hasSea();
+        const float wind = outdoors ? std::clamp(mSky->getBaseWindSpeed(), 0.f, 1.f) : 0.f;
+        SceneUtil::setClothWind(osg::Vec3f(0.53f, -0.848f, 0.f) * (outdoors ? 40.f + 620.f * wind : 0.f));
         mCamera->update(dt, paused);
         updateSteadyPicture();
         mGroundMap->update(mCamera->getPosition(), mGroundEnabled);

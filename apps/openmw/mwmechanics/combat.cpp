@@ -75,6 +75,10 @@ namespace MWMechanics
         if (!blocker.getClass().hasInventoryStore(blocker))
             return false;
 
+        // The player raises a shield by hand, luck has no say in it. See scripts/remaster/duel.lua
+        if (blocker == MWMechanics::getPlayer())
+            return false;
+
         MWMechanics::CreatureStats& blockerStats = blocker.getClass().getCreatureStats(blocker);
 
         if (blockerStats.getKnockedDown() // Used for both knockout or knockdown

@@ -562,6 +562,13 @@ namespace MWMechanics::Strikes
         // There is better blood
         if (model.find("bloodsplat") != std::string_view::npos)
             return getImpacts() != nullptr;
+        // Scripts let steel meet steel with this name, there is no such picture
+        if (model.find("remaster_clash") != std::string_view::npos)
+        {
+            if (MWRender::Impacts* const impacts = getImpacts())
+                impacts->sparks(position, osg::Vec3f(0.f, 0.f, 1.f), std::clamp(scale, 0.1f, 2.f));
+            return true;
+        }
         if (!hasSpells() || getImpacts() == nullptr)
             return false;
         // Many spells share a picture. The one with the same particles as well fits best.

@@ -22,7 +22,9 @@
 #include <components/resource/scenemanager.hpp>
 #include <components/sceneutil/depth.hpp>
 #include <components/sceneutil/keyframe.hpp>
+#include <components/sceneutil/lampshadows.hpp>
 #include <components/sceneutil/lightcommon.hpp>
+#include <components/sceneutil/lightmanager.hpp>
 #include <components/sceneutil/lightutil.hpp>
 #include <components/sceneutil/textkeymap.hpp>
 #include <components/sceneutil/userdata.hpp>
@@ -1241,17 +1243,19 @@ namespace MWRender
                         ESM::Light shine;
                         shine.blank();
                         const auto part = [](float value) {
-                            return static_cast<std::uint32_t>(std::clamp(value, 0.f, 1.f) * 255.f);
+                            return static_cast<std::uint32_t>(std::clamp(value, 0.f, 1.f) * 120.f);
                         };
                         shine.mData.mColor
                             = part(glowColor.x()) | part(glowColor.y()) << 8 | part(glowColor.z()) << 16;
-                        shine.mData.mRadius = 130;
+                        shine.mData.mRadius = 75;
                         shine.mData.mFlags = ESM::Light::Dynamic | ESM::Light::PulseSlow;
                         osg::ref_ptr<osg::MatrixTransform> place = new osg::MatrixTransform;
                         place->setMatrix(osg::Matrix::translate(blade->getBound().center()));
                         const bool exterior = mPtr.isInCell() && mPtr.getCell()->getCell()->isExterior();
-                        place->addChild(
-                            SceneUtil::createLightSource(SceneUtil::LightCommon(shine), Mask_Lighting, exterior));
+                        const osg::ref_ptr<SceneUtil::LightSource> source
+                            = SceneUtil::createLightSource(SceneUtil::LightCommon(shine), Mask_Lighting, exterior);
+                        source->setName(SceneUtil::LampShadows::sNoShadowName);
+                        place->addChild(source);
                         blade->addChild(place);
                     }
                 }

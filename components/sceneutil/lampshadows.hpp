@@ -32,9 +32,11 @@ namespace SceneUtil
         // Keep in sync with lib/light/lampshadow.glsl
         static constexpr int sMaxLamps = 12;
         static constexpr int sFaces = 6;
-        static constexpr int sTileSize = 512;
+        static constexpr int sTileSize = 1024;
         static constexpr int sTileBorder = 8;
         static constexpr float sNear = 3.f;
+        // Light sources of this name never cast shadows
+        static constexpr const char* sNoShadowName = "WeaponShine";
 
         LampShadows(osg::Group* rootNode, osg::Group* scene, osg::Camera* mainCamera,
             Shader::ShaderManager& shaderManager, unsigned int castingMask, unsigned int cameraMask, int maxLamps);

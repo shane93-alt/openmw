@@ -214,6 +214,10 @@ namespace SceneUtil
             if (source->getLight(frame)->getDiffuse().x() < 0.f)
                 continue;
 
+            // The shine of a weapon is no lamp: from so close by it would only draw stripes
+            if (source->getName() == sNoShadowName)
+                continue;
+
             const osg::Vec3f position = light.mWorldMatrix.getTrans();
             const float distance = (position - eye).length();
             if (distance >= sFadeEnd)

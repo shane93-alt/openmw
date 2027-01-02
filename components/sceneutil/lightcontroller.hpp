@@ -37,6 +37,7 @@ namespace SceneUtil
         osg::Vec4f mSpecularColor;
         float mPhase;
         float mBrightness;
+        float mShown;
         double mStartTime;
         double mLastTime;
         float mTicksToAdvance;

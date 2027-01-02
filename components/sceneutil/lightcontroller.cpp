@@ -1,5 +1,6 @@
 #include "lightcontroller.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include <osg/NodeVisitor>
@@ -15,6 +16,7 @@ namespace SceneUtil
         : mType(LT_Normal)
         , mPhase(0.25f + Misc::Rng::rollClosedProbability() * 0.75f)
         , mBrightness(0.675f)
+        , mShown(0.675f)
         , mStartTime(0.0)
         , mLastTime(0.0)
         , mTicksToAdvance(0.f)
@@ -52,7 +54,8 @@ namespace SceneUtil
             = static_cast<float>(time - mStartTime - mLastTime) * updateRate * 0.25f + mTicksToAdvance * 0.75f;
         mLastTime = time - mStartTime;
 
-        float speed = (mType == LT_Flicker || mType == LT_Pulse) ? 0.1f : 0.05f;
+        // Slower than vanilla: at full speed the flames of a whole street look like strobes.
+        const float speed = (mType == LT_Flicker || mType == LT_Pulse) ? 0.04f : 0.022f;
         if (mBrightness >= mPhase)
             mBrightness -= mTicksToAdvance * speed;
         else
@@ -66,7 +69,9 @@ namespace SceneUtil
                 mPhase = mPhase <= 0.5f ? 1.f : 0.25f;
         }
 
-        const float result = mBrightness * node->getActorFade();
+        // Ease towards the goal instead of turning around sharply
+        mShown += (mBrightness - mShown) * (1.f - std::exp(-std::clamp(mTicksToAdvance, 0.f, 15.f) * 0.3f));
+        const float result = mShown * node->getActorFade();
 
         light->setDiffuse(mDiffuseColor * result);
         light->setSpecular(mSpecularColor * result);

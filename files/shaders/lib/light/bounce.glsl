@@ -34,7 +34,7 @@ vec3 bouncedLight(vec3 ambient, vec3 viewPos, vec3 viewNormal, mat4 invView, flo
     float sky = clamp(dot(bounceTap(at, 0.0), n), 0.0, 1.0);
     vec3 bounce = max(vec3(dot(bounceTap(at, 1.0), n), dot(bounceTap(at, 2.0), n), dot(bounceTap(at, 3.0), n)), vec3(0.0));
     // under a roof or in a gorge the sky is small; deep in a corner a room is darker than in its middle
-    float open = mix(mix(0.44, 1.06, sky * (0.55 + 0.45 * sky)), 0.08 + 0.36 * sky * sky, indoors);
+    float open = mix(mix(0.50, 1.10, sky * (0.60 + 0.40 * sky)), 0.08 + 0.36 * sky * sky, indoors);
     vec3 light = ambient * open + bounce * mix(1.35, 2.40, indoors);
     // never so black that one is blind
     return max(mix(plain, light, here), mix(vec3(0.062, 0.072, 0.092), vec3(0.070, 0.064, 0.058), indoors));

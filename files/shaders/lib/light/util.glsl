@@ -95,9 +95,9 @@ void calcPointLighting(PointLight light, vec3 viewDir, vec3 viewPos, vec3 viewNo
     vec3 lightDir = lightPos / lightDistance;
 
     float attenuation = calcAttenuation(light, lightDistance) * clusterFade(viewPos, light.radius);
-    attenuation *= mix(1.0, 2.9, lampShadowIndoors);
+    attenuation *= mix(1.9, 2.9, lampShadowIndoors);
     if (attenuation > 0.0)
-        attenuation *= lampShadow(light.position.xyz, viewPos, rmFaceNormal);
+        attenuation *= dot(rmFaceNormal, lightDir) < -0.35 || attenuation * max(light.diffuse.x, light.diffuse.y) < 0.004 ? 1.0 : lampShadow(light.position.xyz, viewPos, rmFaceNormal);
 
     vec3 lamp = mix(vec3(dot(light.diffuse.xyz, vec3(0.30, 0.59, 0.11))), light.diffuse.xyz, 0.70) * attenuation;
     float facing = lambert(viewNormal, lightDir, viewDir);

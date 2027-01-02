@@ -218,8 +218,10 @@ namespace SceneUtil
         node->accept(findLowestUnusedTexUnitVisitor);
         int texUnit = findLowestUnusedTexUnitVisitor.mLowestUnusedTexUnit;
 
+        // The shader tells magic from ordinary gloss by this
+        const osg::Vec4f marked(glowColor.x(), glowColor.y(), glowColor.z(), 2.f);
         osg::ref_ptr<GlowUpdater> glowUpdater
-            = new GlowUpdater(texUnit, glowColor, textures, node, glowDuration, resourceSystem);
+            = new GlowUpdater(texUnit, marked, textures, node, glowDuration, resourceSystem);
         node->addUpdateCallback(glowUpdater);
 
         // set a texture now so that the ShaderVisitor can find it
@@ -233,7 +235,7 @@ namespace SceneUtil
         }
         writableStateSet->setTextureAttribute(texUnit, textures.front(), osg::StateAttribute::ON);
         writableStateSet->setTextureAttribute(texUnit, new TextureType("envMap"), osg::StateAttribute::ON);
-        writableStateSet->addUniform(new osg::Uniform("envMapColor", glowColor));
+        writableStateSet->addUniform(new osg::Uniform("envMapColor", marked));
         resourceSystem->getSceneManager()->recreateShaders(std::move(node));
 
         return glowUpdater;

@@ -1,5 +1,7 @@
 #include "npcanimation.hpp"
 
+#include <algorithm>
+
 #include <osg/Depth>
 #include <osg/MatrixTransform>
 
@@ -13,6 +15,7 @@
 #include <components/misc/resourcehelpers.hpp>
 
 #include <components/esm3/loadbody.hpp>
+#include <components/esm3/loadligh.hpp>
 #include <components/esm3/loadmgef.hpp>
 #include <components/esm3/loadrace.hpp>
 #include <components/resource/resourcesystem.hpp>
@@ -20,6 +23,7 @@
 #include <components/sceneutil/depth.hpp>
 #include <components/sceneutil/keyframe.hpp>
 #include <components/sceneutil/lightcommon.hpp>
+#include <components/sceneutil/lightutil.hpp>
 #include <components/sceneutil/textkeymap.hpp>
 #include <components/sceneutil/userdata.hpp>
 #include <components/sceneutil/visitor.hpp>
@@ -352,6 +356,13 @@ namespace MWRender
 
             mStateSet = new osg::StateSet;
             mStateSet->setAttributeAndModes(new osg::ColorMask(false, false, false, false), osg::StateAttribute::ON);
+            // What the player holds gets the near half of the depth range for itself. That way everyone who reads the
+            // depth knows it moves along with the eye. Keep in sync with omw_GetDepth in components/fx/pass.cpp and
+            // with compatibility/motion.frag
+            const bool reversed = SceneUtil::AutoDepth::isReversed();
+            osg::ref_ptr<osg::Depth> nearHalf
+                = new SceneUtil::AutoDepth(osg::Depth::LEQUAL, reversed ? 0.5 : 0.0, reversed ? 1.0 : 0.5);
+            mStateSet->setAttributeAndModes(nearHalf, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
         }
 
         void drawImplementation(
@@ -1219,6 +1230,30 @@ namespace MWRender
                 const VFS::Path::Normalized mesh = weapon->getClass().getCorrectedModel(*weapon);
                 addOrReplaceIndividualPart(ESM::PRT_Weapon, MWWorld::InventoryStore::Slot_CarriedRight, 1, mesh,
                     !weapon->getClass().getEnchantment(*weapon).empty(), &glowColor);
+
+                // The magic in a weapon lights up what is near it
+                if (!weapon->getClass().getEnchantment(*weapon).empty() && mObjectParts[ESM::PRT_Weapon] != nullptr)
+                {
+                    osg::Group* const blade = mObjectParts[ESM::PRT_Weapon]->getNode()->asGroup();
+                    if (blade != nullptr)
+                    {
+                        ESM::Light shine;
+                        shine.blank();
+                        const auto part = [](float value) {
+                            return static_cast<std::uint32_t>(std::clamp(value, 0.f, 1.f) * 255.f);
+                        };
+                        shine.mData.mColor
+                            = part(glowColor.x()) | part(glowColor.y()) << 8 | part(glowColor.z()) << 16;
+                        shine.mData.mRadius = 130;
+                        shine.mData.mFlags = ESM::Light::Dynamic | ESM::Light::PulseSlow;
+                        osg::ref_ptr<osg::MatrixTransform> place = new osg::MatrixTransform;
+                        place->setMatrix(osg::Matrix::translate(blade->getBound().center()));
+                        const bool exterior = mPtr.isInCell() && mPtr.getCell()->getCell()->isExterior();
+                        place->addChild(
+                            SceneUtil::createLightSource(SceneUtil::LightCommon(shine), Mask_Lighting, exterior));
+                        blade->addChild(place);
+                    }
+                }
 
                 // Crossbows start out with a bolt attached
                 if (weapon->getType() == ESM::Weapon::sRecordId

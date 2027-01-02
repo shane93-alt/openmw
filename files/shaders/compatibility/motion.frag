@@ -23,6 +23,12 @@ void main()
 {
     float depth = texture2D(depthMap, uv).r;
 #if @reverseZ
+    // hands and weapon go where the eye goes
+    if (depth >= 0.5)
+    {
+        gl_FragData[0] = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
     float clipDepth = depth;
     bool sky = depth <= 0.0;
 #else

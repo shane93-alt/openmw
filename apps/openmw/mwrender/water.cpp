@@ -46,6 +46,7 @@
 #include <components/fallback/fallback.hpp>
 
 #include <components/settings/values.hpp>
+#include <components/vfs/manager.hpp>
 
 #include "../mwworld/cellstore.hpp"
 
@@ -968,6 +969,29 @@ namespace MWRender
         defineMap["rippleMapWorldScale"] = std::to_string(RipplesSurface::sWorldScaleFactor);
         defineMap["rippleMapSize"] = std::to_string(RipplesSurface::sRTTSize) + ".0";
         defineMap["sunlightScattering"] = Settings::water().mSunlightScattering ? "1" : "0";
+        // Which way rivers run, see mat/flow.py
+        constexpr VFS::Path::NormalizedView flowImage("textures/flow map.dds");
+        constexpr VFS::Path::NormalizedView flowText("textures/flow map.txt");
+        const VFS::Manager* const vfs = mResourceSystem->getVFS();
+        const bool rivers = vfs->exists(flowImage) && vfs->exists(flowText);
+        defineMap["flowMap"] = rivers ? "1" : "0";
+        if (rivers)
+        {
+            osg::Vec4f area;
+            const Files::IStreamPtr stream = vfs->get(flowText);
+            *stream >> area.x() >> area.y() >> area.z() >> area.w();
+            osg::ref_ptr<osg::Texture2D> flow
+                = new osg::Texture2D(mResourceSystem->getImageManager()->getImage(flowImage));
+            flow->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
+            flow->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
+            flow->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+            flow->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+            flow->setResizeNonPowerOfTwoHint(false);
+            osg::StateSet* const stateset = node->getOrCreateStateSet();
+            stateset->setTextureAttribute(2, flow, osg::StateAttribute::ON);
+            stateset->addUniform(new osg::Uniform("flowMap", 2));
+            stateset->addUniform(new osg::Uniform("flowArea", area));
+        }
         defineMap["wobblyShores"] = Settings::water().mWobblyShores ? "1" : "0";
 
         Stereo::shaderStereoDefines(defineMap);

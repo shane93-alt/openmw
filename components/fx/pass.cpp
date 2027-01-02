@@ -159,7 +159,10 @@ mat4 omw_InvProjectionMatrix()
 #else
         float depth = omw_Texture2D(omw_SamplerDepth, uv).r;
 #endif
+        // the player's own hands have a part of the range for themselves
 #if OMW_REVERSE_Z
+        if (depth >= 0.5)
+            depth = (depth - 0.5) * 2.0;
         return 1.0 - depth;
 #else
         return depth;

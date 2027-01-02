@@ -59,6 +59,9 @@ void main()
     if (euclideanDepth > @groundcoverFadeStart)
         gl_FragData[0].a *= 1.0-smoothstep(@groundcoverFadeStart, @groundcoverFadeEnd, euclideanDepth);
 
+#if @diffuseMap
+    gl_FragData[0].a *= coveragePreservingAlphaScale(diffuseMap, diffuseMapUV);
+#endif
     gl_FragData[0].a = alphaTest(gl_FragData[0].a, alphaRef);
 
 #if @normalMap
@@ -88,7 +91,8 @@ void main()
     gl_FragData[0] = applyFogAtDist(gl_FragData[0], passViewPos, euclideanDepth, linearDepth, near, far);
 
 #if !@disableNormals
-    gl_FragData[1].xyz = viewNormal * 0.5 + 0.5;
+    // Remaster: a short normal marks grass
+    gl_FragData[1].xyz = normalize(viewNormal) * 0.125 + 0.5;
 #endif
 
     applyShadowDebugOverlay();

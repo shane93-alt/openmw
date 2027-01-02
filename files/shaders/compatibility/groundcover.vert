@@ -60,6 +60,22 @@ centroid varying vec4 passColor;
     #define STOMP_INTENSITY_LEVEL @groundcoverStompIntensity
 #endif
 
+#if @groundMap
+uniform sampler2D groundMap;
+uniform vec3 groundOrigin;
+// the land is made of triangles, two to a square; that is the ground the grass has to meet
+float rmLand(vec2 p)
+{
+    vec2 at = (p - groundOrigin.xy) / 128.0, c = floor(at), f = at - c;
+    vec2 o = vec2(0.5 / 193.0), s = vec2(1.0 / 193.0);
+    float h00 = texture2DLod(groundMap, c * s + o, 0.0).a, h11 = texture2DLod(groundMap, (c + 1.0) * s + o, 0.0).a;
+    float h10 = texture2DLod(groundMap, (c + vec2(1.0, 0.0)) * s + o, 0.0).a, h01 = texture2DLod(groundMap, (c + vec2(0.0, 1.0)) * s + o, 0.0).a;
+    if (mod(c.x + c.y, 2.0) < 0.5)
+        return f.x > f.y ? h00 + (h10 - h00) * f.x + (h11 - h10) * f.y : h00 + (h11 - h01) * f.x + (h01 - h00) * f.y;
+    return f.x + f.y < 1.0 ? h00 + (h10 - h00) * f.x + (h01 - h00) * f.y : h11 + (h01 - h11) * (1.0 - f.x) + (h10 - h11) * (1.0 - f.y);
+}
+#endif
+
 vec2 groundcoverDisplacement(in vec3 worldpos, float h)
 {
     vec2 windDirection = vec2(1.0);
@@ -148,6 +164,8 @@ void main(void)
         rmKept *= 1.0 - smoothstep(@groundcoverFadeStart, @groundcoverFadeEnd, rmAway);
         float rmGrown = clamp((rmKept - gl_Normal.z) / 0.05 + 0.001, 0.0, 1.0);
         float rmWide = min(pow(max(rmKept, 0.05), -0.62), 3.6);
+        // never thinner than a dot of the picture, or it breaks up into a dotted line
+        rmWide *= clamp(0.55 * rmAway / 1250.0 / max(length(gl_Normal.xy) * scale * rmWide, 1e-3), 1.0, 2.2);
         rmVertex.xy += gl_Normal.xy * (rmWide * (0.35 + 0.65 * rmGrown) - 1.0);
         rmVertex.z = mix(-4.0, rmVertex.z, rmGrown);
         if (rmGrown <= 0.0)
@@ -168,8 +186,38 @@ void main(void)
 #else
     bool rmStone = false;
 #endif
+    vec3 rmRoot = (osg_ViewMatrixInverse * gl_ModelViewMatrix * vec4(position, 1.0)).xyz;
+    float rmUp = (rmBlade ? max(rmVertex.z, 0.0) : gl_Vertex.z) * scale;
+#if @groundMap
+    if (groundOrigin.z > 0.0)
+    {
+        // every blade by itself: on a slope the clump follows the ground instead of sticking out of it
+        float rmOff = rmLand(rmRoot.xy) - rmRoot.z;
+        if (abs(rmOff) < 70.0)
+        {
+            vec2 rmFoot = rmBlade ? (rotation * vec4(gl_Vertex.xy, 0.0, 0.0)).xy * scale + rmRoot.xy : rmStone ? rmRoot.xy : worldPos.xy;
+            float rmSoil = rmLand(rmFoot);
+            float rmLeaning = worldPos.z - rmRoot.z - rmUp;     // what the tilt of the whole clump put in
+            worldPos.z = mix(worldPos.z + rmOff, rmSoil + rmUp + (rmStone ? rmLeaning : 0.0), rmStone ? 0.0 : 1.0) - (rmBlade ? 2.0 : rmStone ? 3.0 : 2.5);
+        }
+    }
+#endif
     if (!rmStone)
-        worldPos.xy += groundcoverDisplacement(worldPos.xyz, rmBlade ? max(rmVertex.z, 0.0) : gl_Vertex.z);
+    {
+        if (rmBlade)
+            worldPos.xy += groundcoverDisplacement(worldPos.xyz, rmUp);
+        else
+        {
+            // ferns and flowers: wind moves the tips a little, and a foot bends the plant as a whole. Nothing gets longer
+            vec2 rmWave = vec2(sin(1.7 * osg_SimulationTime + rmRoot.x / 90.0 + worldPos.y / 60.0), cos(1.4 * osg_SimulationTime + rmRoot.y / 80.0 + worldPos.x / 70.0));
+            worldPos.xy += rmWave * (0.5 + 1.2 * windSpeed) * clamp(rmUp / 30.0, 0.0, 1.0) * 1.6;
+            vec2 rmFrom = rmRoot.xy - playerPos.xy;
+            float rmNear = length(rmFrom), rmPress = (1.0 - smoothstep(18.0, 62.0, rmNear)) * step(abs(rmRoot.z - playerPos.z), 90.0);
+            float rmTip = clamp(rmUp / 40.0, 0.0, 1.0);
+            worldPos.xy += rmFrom / max(rmNear, 1.0) * rmPress * rmTip * 9.0;
+            worldPos.z -= rmPress * max(rmUp, 0.0) * 0.45;
+        }
+    }
     vec4 viewPos = osg_ViewMatrix * worldPos;
     passViewPos = viewPos.xyz;
     gl_ClipVertex = viewPos;
@@ -183,6 +231,9 @@ void main(void)
     linearDepth = getLinearDepth(gl_Position.z, viewPos.z);
 
     passNormal = rotation3(rotation) * rmNormal;
+    // far away a field is lit as one, not blade by blade
+    if (!rmStone)
+        passNormal = normalize(mix(normalize(passNormal), vec3(0.0, 0.0, 1.0), 0.9 * smoothstep(600.0, 2800.0, euclideanDepth)));
     normalToViewMatrix = gl_NormalMatrix;
 #if @normalMap
     normalToViewMatrix *= generateTangentSpace(gl_MultiTexCoord7.xyzw * rotation, passNormal);

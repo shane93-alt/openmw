@@ -116,6 +116,8 @@ void main()
     gl_FragData[0] = vec4(diffuseTex.xyz, 1.0);
 
     vec4 diffuseColor = getDiffuseColor(material, passColor);
+    vec3 rmLandTint = pow(max(passColor.xyz, vec3(0.02)), vec3(-0.50));
+    diffuseColor.xyz *= rmLandTint;
     gl_FragData[0].a *= diffuseColor.a;
 
 #if @blendMap
@@ -239,7 +241,7 @@ void main()
     ambientLight = rmAmbient(ambientLight, rmWorldNormal, sun.diffuse.xyz, rmSunUp) * rmCavity;
     diffuseLight *= mix(1.0, rmCavity, 0.45);
     vec3 rmShine = specularLight * rmFresnel(viewNormal, normalize(passViewPos)) * rmCavity * rmCavity;
-    lighting = diffuseColor.xyz * diffuseLight + getAmbientColor(material, passColor).xyz * ambientLight + getEmissionColor(material, passColor).xyz;
+    lighting = diffuseColor.xyz * diffuseLight + getAmbientColor(material, passColor).xyz * rmLandTint * ambientLight + getEmissionColor(material, passColor).xyz;
     specular = specularColor * specularLight * 0.5 + rmShine * diffuseColor.xyz;
     clampLighting(lighting);
 #endif
@@ -250,7 +252,8 @@ void main()
 
 #if !@disableNormals
     // Terrain normals are now additively blended the same way as terrain color is, thus using color's alpha.
-    gl_FragData[1] = vec4(viewNormal * 0.5 + 0.5, gl_FragData[0].a);
+    // Remaster: how level the land really is travels along as the length of the normal (2 = a slope, 4 = level)
+    gl_FragData[1] = vec4(normalize(viewNormal) * (1.0 + smoothstep(0.985, 0.998, normalize(passNormal).z)) + 0.5, gl_FragData[0].a);
 #endif
 
     applyShadowDebugOverlay();

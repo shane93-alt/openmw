@@ -5,6 +5,8 @@
 #include "lib/light/lampshadow.glsl"
 
 uniform float clusterFar;
+// the surface itself, without the relief painted on it
+vec3 rmFaceNormal;
 
 float fade(float x)
 {
@@ -37,7 +39,7 @@ float specularIntensity(vec3 viewNormal, vec3 viewDir, float shininess, vec3 lig
     {
         vec3 halfVec = normalize(lightDir - viewDir);
         float NdotH = max(dot(viewNormal, halfVec), 0.0);
-        return pow(NdotH, shininess);
+        return pow(NdotH, shininess) * (shininess + 8.0) / 25.0;
     }
 
     return 0.0;
@@ -63,11 +65,11 @@ int getClusterTileIndex(vec2 screenRes, vec3 gridSize, float near, vec2 screenCo
 
 void calcDirectionalLighting(DirectionalLight light, vec3 viewDir, vec3 viewNormal, float shininess, inout vec3 diffuseLight, inout vec3 ambientLight, inout vec3 specularLight) {
     vec3 dir = normalize(light.position.xyz);
-    ambientLight += light.ambient.xyz * mix(1.0, 0.78, lampShadowIndoors);
-    light.diffuse.xyz *= mix(1.0, 0.45, lampShadowIndoors);
-    light.specular.xyz *= mix(1.0, 0.45, lampShadowIndoors);
+    ambientLight += light.ambient.xyz * mix(1.0, 0.85, lampShadowIndoors);
+    light.diffuse.xyz *= mix(1.0, 0.10, lampShadowIndoors);
+    light.specular.xyz *= mix(1.0, 0.10, lampShadowIndoors);
     diffuseLight += light.diffuse.xyz * lambert(viewNormal, dir, viewDir);
-    specularLight += light.specular.xyz * specularIntensity(viewNormal, viewDir, shininess, dir);
+    specularLight += light.diffuse.xyz * specularIntensity(viewNormal, viewDir, shininess, dir) * max(dot(viewNormal, dir), 0.0);
 }
 
 // Ensure lights with bounds crossing the far cluster plane fade out.
@@ -93,13 +95,15 @@ void calcPointLighting(PointLight light, vec3 viewDir, vec3 viewPos, vec3 viewNo
     vec3 lightDir = lightPos / lightDistance;
 
     float attenuation = calcAttenuation(light, lightDistance) * clusterFade(viewPos, light.radius);
-    attenuation *= mix(1.0, 3.0, lampShadowIndoors);
+    attenuation *= mix(1.0, 2.9, lampShadowIndoors);
     if (attenuation > 0.0)
-        attenuation *= lampShadow(light.position.xyz, viewPos, viewNormal);
+        attenuation *= lampShadow(light.position.xyz, viewPos, rmFaceNormal);
 
-    diffuseLight += light.diffuse.xyz * lambert(viewNormal, lightDir, viewDir) * attenuation;
+    vec3 lamp = mix(vec3(dot(light.diffuse.xyz, vec3(0.30, 0.59, 0.11))), light.diffuse.xyz, 0.70) * attenuation;
+    float facing = lambert(viewNormal, lightDir, viewDir);
+    diffuseLight += lamp * facing;
     ambientLight += light.ambient.xyz * attenuation;
-    specularLight += light.specular.xyz * specularIntensity(viewNormal, viewDir, shininess, lightDir) * attenuation;
+    specularLight += lamp * specularIntensity(viewNormal, viewDir, shininess, lightDir) * facing;
 }
 
 #endif

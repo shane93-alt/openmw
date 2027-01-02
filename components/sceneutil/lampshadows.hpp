@@ -34,7 +34,7 @@ namespace SceneUtil
         static constexpr int sFaces = 6;
         static constexpr int sTileSize = 1024;
         static constexpr int sTileBorder = 8;
-        static constexpr float sNear = 3.f;
+        static constexpr float sNear = 16.f;
         // Light sources of this name never cast shadows
         static constexpr const char* sNoShadowName = "WeaponShine";
 
